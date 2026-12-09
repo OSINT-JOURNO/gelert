@@ -12,6 +12,7 @@
 
 - **Drop a file once, ask several questions.** Drop a photo and Gelert offers the tools that read photos. Open one, and the file is passed to it. Open the next, and one button passes the same file again.
 - **Paste anything into the search box.** A ship's MMSI, an aircraft's hex code, an IP address, a defanged link, a file hash, a CVE, an ATT&CK ID, a pair of coordinates, a country's name, or a whole paragraph from a report. Gelert works out what it is and offers the right tool. Press `Ctrl K` (or `/`) from anywhere.
+- **Ask the guide.** Press *Ask* and say what you have and what you want to know. It answers from a fixed set of answers about these tools, picks out any code or address in your question, and offers the tool that fits. It is not an AI, so it can't make anything up, and nothing you type leaves the page.
 - **Keep a case file.** Press *Save result to case* and the tool's result is logged with the time, the tool's version, the file's name and its SHA-256, and a note field for what you made of it. Export the case as a report (HTML, Markdown) or as a file a colleague can import.
 
 ![A tool open in the dashboard with the case file beside it](docs/case.png)
@@ -77,7 +78,7 @@ Gelert does not fork the tools. Each one keeps its own repository, tests and lic
 The dashboard shows each tool's page in a frame served from the same place. That is what lets it pass a file in and read a result out, without changing the tool's code.
 
 - `index.html`, `style.css`, `app.js`: the dashboard
-- `core.js`: reading what was typed, indicator formats, the report writer (no page needed; tested with Node)
+- `core.js`: reading what was typed, indicator formats, the guide's answers, the report writer (no page needed; tested with Node)
 - `store.js`: the case file in IndexedDB
 - `tools/pivot`, `tools/extract`, `tools/vessels`, `tools/photo-details`: the four tools that live in this repository
 - `assets/make_marks.py`: draws the logo and the knotwork from geometry

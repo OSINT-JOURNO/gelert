@@ -204,6 +204,20 @@ footer p { margin-bottom: 6px; }
 .dr-actions button, .dr-actions .btn { font-size: .82rem; padding: 5px 10px; }
 .dr-actions .danger { margin-left: auto; }
 
+/* ---- the guide */
+.chat { list-style: none; margin: 0; padding: 4px 16px 12px; overflow: auto; flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; }
+.chat li { max-width: 94%; padding: 10px 12px; border-radius: 14px; font-size: .92rem; line-height: 1.5; }
+.chat li p + p { margin-top: 7px; }
+.chat .bot { align-self: flex-start; background: var(--bg); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.chat .me { align-self: flex-end; background: color-mix(in srgb, var(--accent) 15%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line)); border-bottom-right-radius: 4px; overflow-wrap: anywhere; }
+.g-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.g-actions button, .g-actions .btn { font-size: .82rem; padding: 5px 10px; white-space: normal; text-align: left; }
+.g-actions .ic { width: 16px; height: 16px; color: var(--g, var(--accent)); }
+.starters { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 10px; }
+.starters button { font-size: .8rem; padding: 4px 10px; border-radius: 999px; color: var(--muted); }
+.ask-form { display: flex; gap: 8px; padding: 10px 16px 14px; border-top: 1px solid var(--line); }
+.ask-form input { flex: 1 1 auto; }
+
 .veil { position: fixed; inset: 0; z-index: 40; background: color-mix(in srgb, var(--bg) 82%, transparent); display: grid; place-items: center; pointer-events: none; }
 .veil div { border: 3px dashed var(--accent); border-radius: 18px; padding: 40px 60px; font-size: 1.4rem; font-weight: 650; color: var(--accent); background: var(--panel); }
 .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 60; background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: .92rem; max-width: min(92vw, 560px); box-shadow: var(--shadow); }

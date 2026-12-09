@@ -390,11 +390,32 @@
         el("button", { type: "button", class: "e-del", onclick: async () => { if (!confirm("Remove this entry from the case?")) return; await Store.deleteEntry(e.id); await loadEntries(); } }, "Remove")));
   }
   function zoom(src) { const z = el("div", { class: "zoom", role: "dialog", "aria-label": "Saved image, full size", tabindex: "0", onclick: () => z.remove() }, el("img", { src, alt: "Saved image, full size" })); z.addEventListener("keydown", (e) => { if (e.key === "Escape" || e.key === "Enter") z.remove(); }); document.body.append(z); z.focus(); }
-  function openDrawer(open) {
-    $("drawer").hidden = !open; $("layout").classList.toggle("with-drawer", open); $("caseBtn").setAttribute("aria-expanded", String(open));
+  // The case file and the guide share one place at the right edge: opening one closes the other.
+  function openPanel(which) {
+    $("drawer").hidden = which !== "drawer"; $("guide").hidden = which !== "guide"; $("layout").classList.toggle("with-drawer", !!which);
+    $("caseBtn").setAttribute("aria-expanded", String(which === "drawer")); $("askBtn").setAttribute("aria-expanded", String(which === "guide"));
   }
+  const openDrawer = (open) => openPanel(open ? "drawer" : null);
   $("caseBtn").addEventListener("click", () => openDrawer($("drawer").hidden));
   $("drClose").addEventListener("click", () => { openDrawer(false); $("caseBtn").focus(); });
+
+  // ---------------------------------------------------------------- the guide: fixed answers from core.js, shown as a conversation
+  const chat = $("chat");
+  function say(who, paras, actions) {
+    const li = el("li", { class: who }, paras.map((p) => el("p", { text: p })),
+      actions && actions.length ? el("div", { class: "g-actions" }, actions.map((a) => { const tool = a.tool && state.byId.get(a.tool);
+        return a.url ? el("a", { class: "btn", href: a.url, target: "_blank", rel: "noopener" }, a.label)
+          : el("button", { type: "button", class: tool ? `g-${tool.group}` : "", onclick: () => { if (a.openCase) return openPanel("drawer"); if (matchMedia("(max-width: 1180px)").matches) openPanel(null); go(a.tool, a.param); } }, tool ? icon(tool.icon) : null, a.label); })) : null);
+    chat.append(li); li.scrollIntoView({ block: "nearest" });
+  }
+  function ask(text) { const t = text.trim(); if (!t) return; say("me", [t]); const r = G.guide(t, ctx()); say("bot", r.say, r.actions); }
+  $("askBtn").addEventListener("click", () => {
+    const opening = $("guide").hidden; openPanel(opening ? "guide" : null);
+    if (opening) { if (!chat.children.length) say("bot", G.guide("", ctx()).say); $("ask").focus(); }
+  });
+  $("gClose").addEventListener("click", () => { openPanel(null); $("askBtn").focus(); });
+  $("askForm").addEventListener("submit", (e) => { e.preventDefault(); ask($("ask").value); $("ask").value = ""; });
+  $("starters").append(...["Is this photo AI-made?", "Has this video appeared before?", "What does this ship code mean?", "Check an AI summary", "Are my files uploaded?"].map((x) => el("button", { type: "button", onclick: () => ask(x) }, x)));
   $("caseSel").addEventListener("change", async (e) => { state.caseId = e.target.value; await Store.setMeta("lastCase", state.caseId); renderCases(); await loadEntries(); });
   $("caseNew").addEventListener("click", async () => { const c = newCase(); await Store.putCase(c); state.cases.unshift(c); state.caseId = c.id; await Store.setMeta("lastCase", c.id); renderCases(); await loadEntries(); $("caseTitle").focus(); });
   let titleTimer = null;

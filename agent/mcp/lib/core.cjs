@@ -408,6 +408,85 @@
     return out.filter((s) => { const k = s.tool + JSON.stringify(s.param); if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => b.score - a.score).slice(0, 8);
   }
 
+  // ---------------------------------------------------------------- the guide ("Ask Gelert")
+  // Fixed answers, chosen by the words in the question. No model, no network: it can't make anything up, and it can
+  // only say what is written here. The first topic whose words appear wins, so the more specific topics come first.
+  const TOPICS = [
+    { id: "people", re: /\b(who is|who's|identify (this|the|a|that) (person|man|woman|guy|girl|individual|face)|facial recognition|face (match|search|recognition)|find (this|a|the|that) (person|man|woman|guy|girl)|(find|track|locate|trace) (him|her|them|someone|somebody)|dox+|home address|real name|phone number|whose (account|number))\b/i,
+      say: ["Gelert doesn't identify, locate or look up people, and none of its tools will.", "What it can check is the material itself: what a photo's file records, when and where a picture could have been taken, and whether it has appeared before."], tools: ["photo-details", "photo-time-check"] },
+    { id: "draft", re: /\b(draft|summary|summaries|summari[sz]ed?|article|quotes?|quoted|hallucinat\w*|made (things |it |stuff )?up|chatgpt|llm|ai[- ]written|what (the|my) sources? says?)\b/i,
+      say: ["Draft check (Groundline) compares every sentence of a draft or an AI summary with the source documents you give it. It flags changed numbers, invented quotes and claims that are stronger than the source.", "It checks against your sources, not against the world, and it matches words, not meaning. A person still has to read each flag."], tools: ["groundline"] },
+    { id: "ai", re: /\b(a\.?i\.?|artificial|generated|deep ?fakes?|synthetic|midjourney|dall-?e|stable diffusion|sora|photoshop(ped)?|manipulated|doctored|edited|real|fake|authentic|genuine)\b/i,
+      say: ["No tool can prove that a picture is real, or that it was made by AI. What you can check is what the file says about itself, and where the picture has been before.", "AI traces reads the file's Content Credentials and generator settings. Photo details shows the rest of its metadata and helps you search for earlier copies. For a video, pull frames with Video frames and search those."], tools: ["aitrace", "photo-details", "video-keyframes"] },
+    { id: "before", re: /\b(reverse (image )?search|earlier cop(y|ies)|original (photo|video|image|picture|source|post)|first (posted|appeared|seen|shared)|(appeared|seen|posted|used|shared) before|old (footage|photo|video|image|picture)|recycled|out of context|where (it|this) (came|comes) from)\b/i,
+      say: ["To find earlier copies, search with the picture itself. Photo details puts the picture on your clipboard, mirrored if you like, with links to four search engines. For a video, Video frames pulls the sharpest frame from each scene to search with.", "Searching sends the picture to that search engine, and an engine only finds what it has indexed: finding nothing doesn't mean the picture is new."], tools: ["photo-details", "video-keyframes"] },
+    { id: "when", re: /\b(when|what time|what date|what day|how old|dated?|timestamp|time of day|chronolocat\w*|years? ago|months? ago)\b/i,
+      say: ["Three things can date a picture. Its metadata, if any survives: Photo details shows the camera's clock and any satellite time. Its shadows: Photo time tests a claimed time against where the sun was. And its history: an earlier copy online means the picture is at least that old.", "None of these proves a time. Metadata can be edited, and a shadow fits more than one moment."], tools: ["photo-details", "photo-time-check", "video-keyframes"] },
+    { id: "where", re: /\b(where|location|locate|geolocat\w*|which (city|town|country|place|street)|what place)\b/i,
+      say: ["Gelert has no tool that finds a place from a picture. That is still done by eye, matching what you see against maps and imagery.", "It can help around the edges. Photo details shows a position if the file recorded one. Paste coordinates into the search box and Pivot opens them on several maps and imagery services. With an AI agent, the geolocate skill in osint-skills walks through the method."], tools: ["photo-details", "pivot"], links: [["osint-skills", "https://github.com/Ghongha007/osint-skills"]] },
+    { id: "code", re: /\b(mmsi|imo( number)?|call ?signs?|icao|hex( code| address)?|squawk|registration|tail number|transponder|ais|ads-?b)\b/i,
+      say: ["Paste the code into the search box at the top. ID decoder shows which State it was allocated to and how it was formed, with the official source for each fact, and Vessel list checks it against OSINT JOURNO's list of Chinese state-linked vessels.", "A code can't show which ship or aircraft is really using it: identities are copied and spoofed."], tools: ["id-decoder", "vessels"] },
+    { id: "aircraft", re: /\b(aircraft|airplanes?|aeroplanes?|planes?|jets?|helicopters?|fighters?|bombers?|drones?|uavs?)\b/i,
+      say: ["For a photo of a military aircraft, Aircraft type gives a shortlist of the types it most resembles, out of 59, with reference photos and the features to compare. It is often wrong between look-alikes, so treat it as a list to check.", "For a registration, a hex code or a squawk, use ID decoder."], tools: ["aircraft-shortlist", "id-decoder"] },
+    { id: "ship", re: /\b(ships?|vessels?|boats?|tankers?|warships?|navy|naval|coast ?guard|militia|maritime|fleet)\b/i,
+      say: ["For ships in a high-resolution satellite image, Ship spotter boxes each one and suggests likely types. It gives types, never named ships.", "For an MMSI, an IMO number or a call sign, ID decoder shows what the number says, and Vessel list checks a name or number against OSINT JOURNO's list of Chinese state-linked vessels."], tools: ["ship-spotter", "id-decoder", "vessels"] },
+    { id: "indicator", re: /\b(ip( address(es)?)?|domains?|urls?|links?|websites?|hash(es)?|md5|sha-?(1|256)|cves?|iocs?|indicators?|malware|phishing|att&ck|mitre|asn?|c2|threat (report|intel\w*))\b/i,
+      say: ["Paste one indicator into the search box and Pivot says what it is, gives a defanged form to share, and lists where it can be looked up. It looks nothing up itself.", "For a whole report or a log, Extract pulls out every indicator at once."], tools: ["pivot", "extract"] },
+    { id: "country", re: /\b(countr(y|ies)|(public|company|business|court|land|property) records?|compan(y|ies) regist(er|ry|ers|ries)|procurement|sanctions lists?|open data|registr(y|ies))\b/i,
+      say: ["Country sources has checked lists of public records for ten countries so far: company registers, courts, procurement, sanctions and more. Name a country in the search box to open its list.", "Each list shows the date its links were last checked."], tools: ["osint-globe"] },
+    { id: "satellite", re: /\b(satellite|imagery|aerial|sentinel|maxar|planet labs|google earth)\b/i,
+      say: ["Ship spotter finds ships in sharp satellite or aerial images, at about 0.3 to 1 metre per pixel. Free 10-metre imagery such as Sentinel-2 is too coarse for it.", "For a place, paste its coordinates into the search box: Pivot opens them in several imagery services."], tools: ["ship-spotter", "pivot"] },
+    { id: "video", re: /\b(videos?|clips?|footage|reels?|tiktoks?)\b/i,
+      say: ["Video frames pulls the sharpest frame from each scene of a video, ready for reverse image search. That is how old footage passed off as new is usually caught.", "AI traces reads what the video file declares about how it was made."], tools: ["video-keyframes", "aitrace"] },
+    { id: "photo", re: /\b(photos?|pictures?|images?|pics?|screenshots?|metadata|exif)\b/i,
+      say: ["For a photo, start with Photo details: it shows what the file records about itself and helps you search for earlier copies.", "Then AI traces for what the file declares about AI, and Photo time to test a claimed time against the shadows."], tools: ["photo-details", "aitrace", "photo-time-check"] },
+    { id: "privacy", re: /\b(upload(ed|s|ing)?|privacy|private|safe|secure|confidential|sensitive|servers?|stored?|track(ing|ed)?|leaves? (my|the|this) (computer|device|browser)|sent anywhere|who can see)\b/i,
+      say: ["Your files are not uploaded. Each tool reads the file inside this browser tab.", "Some tools download their own code or a model the first time, so those services can see that the page was opened, never your file. A lookup link sends something only when you click it. The case file is kept in this browser."], tools: [] },
+    { id: "case", re: /\b(case( file)?|reports?|export|evidence|chain of custody|save (a|the|my) results?|notes?|sha-?256|hash of (the|my) file)\b/i,
+      say: ["Press Save result to case on any tool. The result is logged with the time, the tool's version, the file's name and its SHA-256, and a note from you.", "Export the case as a report, or as a file a colleague can import."], tools: [], openCase: true },
+    { id: "agents", re: /\b(agents?|claude|mcp|plugins?|skills?|automate|api)\b/i,
+      say: ["The agent pack gives an AI agent these checks as tools it can call, with the rules it works under and the same case log.", "In Claude Code: /plugin marketplace add OSINT-JOURNO/gelert"], tools: [], links: [["About the agent pack", "https://github.com/OSINT-JOURNO/gelert/tree/main/agent#readme"]] },
+    { id: "local", re: /\b(offline|locally|self[- ]?host(ed)?|install|run it myself|own (computer|machine|server|laptop))\b/i,
+      say: ["You can run Gelert on your own computer. Get the code from GitHub and run: python3 gelert.py", "Nothing is installed. The tools still fetch their model or runtime the first time you use them."], tools: [], links: [["The code", "https://github.com/OSINT-JOURNO/gelert"]] },
+    { id: "cost", re: /\b(free|costs?|price|pricing|pay|paid|licen[cs]e|commercial|open[- ]source)\b/i,
+      say: ["Gelert is free and open source (MIT), and so are its tools.", "One thing to know: the ship model is for non-commercial use, because of the data it was trained on."], tools: [] },
+    { id: "about", re: /\b(gelert|who (made|built|runs)|about (this|you)|legend|hound|dog)\b/i,
+      say: ["Gelert is OSINT JOURNO's set of free verification tools on one page.", "It is named after the hound in the Welsh legend, killed by his master, who saw blood on the dog's muzzle and an empty cradle and drew the wrong conclusion. The tools are for the minute before you decide."], tools: [] },
+  ];
+  const HELLO = { id: "hello", say: ["I'm a guide to these tools, with fixed answers. I'm not an AI, and nothing you type here leaves this page.", "Tell me what you have and what you want to know. Or paste a code, an address or a pair of coordinates."], tools: [] };
+  const LOST = { id: "lost", say: ["I don't have an answer for that. I only know about the tools on this page.", "Try telling me what you have: a photo, a video, a satellite image, a ship or aircraft code, an address or a hash, a report, a draft, or a country."], tools: [] };
+
+  // What to say to a question. ctx as for classify(), plus tlds. Returns { topic, say: [..], actions: [..] } where an
+  // action is { label, tool, param } or { label, url } or { label, openCase: true }.
+  function guide(text, ctx) {
+    const t = String(text ?? "").trim().slice(0, 4000), c = ctx || {}, tools = c.tools || [], byId = (id) => tools.find((x) => x.id === id);
+    if (!t) return { topic: HELLO.id, say: HELLO.say, actions: [] };
+    const open = (ids) => ids.map(byId).filter(Boolean).map((tool) => ({ label: `Open ${tool.title}`, tool: tool.id, param: {} }));
+    const topic = TOPICS.find((x) => x.re.test(t));
+    if (topic && topic.id === "people") return { topic: topic.id, say: topic.say, actions: open(topic.tools) };
+
+    // anything in the question that a tool can read directly: a code, an address, coordinates, a country with a list
+    const found = [], seen = new Set(), add = (a) => { const k = a.tool + JSON.stringify(a.param); if (!seen.has(k) && found.length < 5) { seen.add(k); found.push(a); } };
+    const whole = classify(t, c).filter((s) => s.score >= 78 && (s.param.q != null || s.param.iso || s.param.coords));
+    whole.forEach((s) => add({ label: s.label, tool: s.tool, param: s.param }));
+    if (!whole.length) {
+      for (const raw of t.split(/\s+/)) { const w = raw.replace(/^[("'“‘\[]+|[)"'”’\],.;:!?]+$/g, ""); if (w.length >= 4 && w.length <= 40 && ((craftLikeness(w) === 2 && (/\d/.test(w) || w === w.toUpperCase())) || (c.vessels && matchVessels(w, c.vessels).some((m) => m.exact)))) classify(w, c).filter((s) => s.score >= 78).forEach((s) => add({ label: s.label, tool: s.tool, param: s.param })); }
+      const pair = /(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/.exec(t);
+      if (pair && parseCoords(`${pair[1]}, ${pair[2]}`)) classify(`${pair[1]}, ${pair[2]}`, c).forEach((s) => add({ label: s.label, tool: s.tool, param: s.param }));
+      const inds = byId("pivot") ? extractIndicators(t, { tlds: c.tlds, hosts: false }).items.filter((i) => !(i.type === "domain" && i.note === "may be a file name")) : [];
+      if (inds.length === 1) add({ label: `${TYPE_ONE[inds[0].type].replace(/^./, (ch) => ch.toUpperCase())}: ${inds[0].value.length > 46 ? inds[0].value.slice(0, 43) + "…" : inds[0].value}`, tool: "pivot", param: { q: inds[0].value } });
+      else if (inds.length > 1 && byId("extract")) add({ label: `Pull ${inds.length} indicators out of that text`, tool: "extract", param: { q: t } });
+      const f = " " + fold(t) + " ";
+      for (const k of c.countries || []) if (k.sources && f.includes(" " + fold(k.name) + " ") && byId("osint-globe")) add({ label: `${k.name}: ${k.sources} checked sources`, tool: "osint-globe", param: { iso: k.iso } });
+      for (const v of byId("vessels") ? c.vessels || [] : []) { const n = fold(v.name_en); if (n.length >= 6 && f.includes(" " + n + " ")) add({ label: `On the vessel list: ${v.name_en}`, tool: "vessels", param: { q: v.name_en } }); }
+    }
+    const pick = topic || (found.length ? null : /^(hi|hello|hey|help|hiya|good (morning|afternoon|evening))\b|what can you do|how does (this|it) work|\?$/i.test(t) && t.split(/\s+/).length <= 6 ? HELLO : LOST);
+    const say = [...(found.length ? [found.length === 1 ? "I can see something in that which a tool can read:" : "I can see a few things in that which the tools can read:"] : []), ...(pick ? pick.say : [])];
+    const actions = [...found, ...(pick ? open(pick.tools).filter((a) => !found.some((x) => x.tool === a.tool)) : []), ...((pick && pick.links) || []).map(([label, url]) => ({ label, url })), ...(pick && pick.openCase ? [{ label: "Open the case file", openCase: true }] : [])];
+    const dedup = new Set();
+    return { topic: pick ? pick.id : "value", say, actions: actions.filter((a) => { const k = a.tool ? a.tool + JSON.stringify(a.param) : a.url || "case"; if (dedup.has(k)) return false; dedup.add(k); return true; }) };
+  }
+
   // ---------------------------------------------------------------- files
   function fileKind(name, mime) {
     const ext = (/\.([a-z0-9]{1,5})$/i.exec(name || "") || ["", ""])[1].toLowerCase(), m = String(mime || "");
@@ -489,5 +568,5 @@ ${body}
   }
 
   return { VERSION, esc, refang, defang, parseIPv4, parseIPv6, scopeIPv4, scopeIPv6, parseCoords, toDMS, parseIndicator, craftLikeness, matchVessels, classify, fileKind, toolsFor, fmtBytes, sha256Hex,
-    extractIndicators, indicatorsCSV, countsText, TYPE_NAME, EXTRACT_ORDER, cleanEntry, cleanCase, caseJSON, reportMarkdown, reportHTML, CATEGORY, fold };
+    guide, extractIndicators, indicatorsCSV, countsText, TYPE_NAME, EXTRACT_ORDER, cleanEntry, cleanCase, caseJSON, reportMarkdown, reportHTML, CATEGORY, fold };
 });

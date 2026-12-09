@@ -160,6 +160,30 @@ test("photo metadata", () => {
       const cut = b.subarray(0, Math.floor(rnd() * b.length) + 1); assert.doesNotThrow(() => PM.readMeta(cut.buffer.slice(cut.byteOffset, cut.byteOffset + cut.length))); } }
   assert.ok(good.length > 0);
 });
+test("the guide's answers", () => {
+  const g = (q) => G.guide(q, ctx), tools = (q) => g(q).actions.map((a) => a.tool || (a.url ? "link" : "case")), topic = (q) => g(q).topic;
+  for (const [q, t, first] of [["is this photo AI generated?", "ai", "aitrace"], ["is this image real or fake", "ai", "aitrace"], ["when was this video filmed", "when", "photo-details"], ["where was this taken", "where", "photo-details"],
+    ["has this clip appeared before", "before", "photo-details"], ["which aircraft is in this photo", "aircraft", "aircraft-shortlist"], ["check a draft my AI wrote", "draft", "groundline"], ["did the summary make things up", "draft", "groundline"],
+    ["what is an MMSI", "code", "id-decoder"], ["how do I look at a suspicious link", "indicator", "pivot"], ["which ships are in this satellite image", "ship", "ship-spotter"],
+    ["public records for a country", "country", "osint-globe"], ["what can I do with a video", "video", "video-keyframes"], ["I have a photo", "photo", "photo-details"]]) { assert.equal(topic(q), t, q); assert.equal(tools(q)[0], first, q); }
+  for (const [q, t] of [["are my files uploaded anywhere", "privacy"], ["how do I export a report", "case"], ["can claude use this", "agents"], ["can I run it offline", "local"], ["how much does it cost", "cost"], ["what is gelert", "about"], ["hello", "hello"], ["the weather is nice", "lost"], ["", "hello"]]) assert.equal(topic(q), t, q);
+  assert.deepEqual(tools("how do I export a report"), ["case"]); assert.deepEqual(tools("can claude use this"), ["link"]);
+  // never people, whatever else the question mentions
+  for (const q of ["who is this person in the photo", "identify the man in this video", "find this person's phone number", "can you do facial recognition on this picture"]) { assert.equal(topic(q), "people", q); assert.match(g(q).say[0], /doesn't identify, locate or look up people/); assert.ok(!tools(q).includes("aitrace")); }
+  // values inside a question are picked out and handed to the right tool
+  let r = g("what does MMSI 413212230 mean?"); assert.equal(r.topic, "code"); assert.deepEqual(r.actions.map((a) => [a.tool, a.param.q]), [["vessels", "413212230"], ["id-decoder", "413212230"]]); assert.match(r.say[0], /a few things/);
+  r = g("413212230"); assert.equal(r.topic, "value"); assert.match(r.actions[0].label, /Da Yang Hao/);
+  r = g("is 8.8.8.8 bad?"); assert.deepEqual(r.actions.map((a) => [a.tool, a.param.q]), [["pivot", "8.8.8.8"]]); assert.match(r.actions[0].label, /^IPv4 address: 8\.8\.8\.8$/);
+  r = g("pull the IOCs from this: 203.0.113.7 and evil.example.com"); assert.equal(r.actions[0].tool, "extract"); assert.match(r.actions[0].label, /Pull 2 indicators/); assert.deepEqual(r.actions.map((a) => a.tool), ["extract", "pivot"]);
+  r = g("it happened at 48.8584, 2.2945 they say"); assert.equal(r.actions[0].tool, "pivot"); assert.deepEqual(r.actions[1].param.coords, { lat: 48.8584, lon: 2.2945 });
+  r = g("company records for India"); assert.deepEqual(r.actions.map((a) => [a.tool, a.param.iso]), [["osint-globe", "IN"]]);
+  r = g("is the Da Yang Hao a state ship?"); assert.equal(r.actions[0].tool, "vessels"); assert.equal(r.actions[0].param.q, "Da Yang Hao");
+  assert.ok(g("see readme.md for details").actions.every((a) => a.tool !== "pivot"), "a file name is not offered as a domain");
+  assert.deepEqual(tools("Is this photo AI-made?"), ["aitrace", "photo-details", "video-keyframes"], "a hyphenated word is not read as an aircraft registration");
+  assert.equal(g("whose plane is VP-BKA?").actions[0].tool, "id-decoder");
+  // every answer is plain text and every tool it names exists
+  for (const q of ["ai", "when", "where", "ship", "plane", "ip", "draft", "country", "privacy", "case", "agent", "free", "gelert", "x"]) { const a = g(q); assert.ok(a.say.length && a.say.every((p) => typeof p === "string" && !/[<>]/.test(p)), q); for (const x of a.actions) assert.ok(x.url ? /^https:\/\//.test(x.url) : x.openCase || reg.tools.some((t) => t.id === x.tool), q); }
+});
 test("files", () => {
   assert.equal(G.fileKind("a.JPG", ""), "image"); assert.equal(G.fileKind("clip.mov", ""), "video"); assert.equal(G.fileKind("x", "video/mp4"), "video"); assert.equal(G.fileKind("r.pdf", "application/pdf"), "doc");
   assert.equal(G.fileKind("a.zip", "application/zip"), "other");

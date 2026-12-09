@@ -192,6 +192,28 @@ async function run() {
   check(/203\.0\.113\.47/.test(ex) && /203\[\.\]0\[\.\]113\[\.\]47/.test(ex) && /written defanged/.test(ex) && /private network/.test(ex) && /CVE-2021-44228/.test(ex) && /T1059\.001/.test(ex) && /host of a link/.test(ex), "the example lists plain and defanged values with notes", ex.slice(0, 300));
   check(await ev(`T.save()`) === 1, "extract result saved");
 
+  // ---- the guide: fixed answers, shown as a conversation
+  await ev(`document.getElementById("askBtn").click()`);
+  await waitFor(`!document.getElementById("guide").hidden && document.getElementById("drawer").hidden && document.querySelectorAll("#chat .bot").length === 1`);
+  check(/not an AI/.test(await ev(`document.querySelector("#chat .bot").innerText`)) && (await ev(`document.activeElement.id`)) === "ask", "the guide opens in place of the case file, says what it is, and is ready to type in");
+  const askIt = async (q) => { await ev(`(() => { const i = document.getElementById("ask"); i.value = ${JSON.stringify(q)}; document.getElementById("askForm").dispatchEvent(new Event("submit", { cancelable: true, bubbles: true })); })()`); return ev(`(() => { const b = [...document.querySelectorAll("#chat .bot")].pop(); return { text: b.innerText, actions: [...b.querySelectorAll(".g-actions button, .g-actions a")].map((x) => x.textContent) }; })()`); };
+  let ga = await askIt("is this photo AI generated?");
+  check(/No tool can prove/.test(ga.text) && ga.actions.join("|") === "Open AI traces|Open Photo details|Open Video frames" && (await ev(`document.getElementById("ask").value`)) === "", "a question gets its fixed answer and the tools that fit", ga);
+  ga = await askIt("who is the man in this photo?");
+  check(/doesn't identify, locate or look up people/.test(ga.text), "it won't help identify a person");
+  ga = await askIt("what does MMSI 413212230 mean?");
+  check(/^On the vessel list: Da Yang Hao/.test(ga.actions[0]) && /Decode 413212230/.test(ga.actions[1]), "a code inside a question is picked out", ga.actions);
+  await ev(`[...document.querySelectorAll("#chat .bot")].pop().querySelector(".g-actions button").click()`);
+  await waitFor(`location.hash === "#/t/vessels?q=413212230" && !document.getElementById("guide").hidden`);
+  check(true, "its button opens the tool with the value, and the guide stays open beside it");
+  await ev(`document.querySelector("#starters button").click()`);
+  check((await ev(`document.querySelectorAll("#chat .me").length`)) === 4 && (await ev(`document.getElementById("chat").innerHTML.includes("<script")`)) === false, "a starter question asks itself");
+  await askIt("<img src=x onerror=window.__pwned=1>"); 
+  check((await ev(`window.__pwned`)) === undefined && /<img src=x/.test(await ev(`[...document.querySelectorAll("#chat .me")].pop().textContent`)), "what is typed is shown as text, never run");
+  await shot("07b-guide");
+  await ev(`document.getElementById("caseBtn").click()`);
+  check(await ev(`!document.getElementById("drawer").hidden && document.getElementById("guide").hidden`), "opening the case file closes the guide");
+
   // ---- going back to an earlier tool keeps its result
   await goto("#/t/id-decoder"); await sleep(400);
   check(/413: China/.test(await ev(`T.q("id-decoder", "#results").innerText`)), "returning to a tool finds its earlier result still there");
