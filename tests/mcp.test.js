@@ -24,7 +24,7 @@ function client(cmd, args, opts) {
   c.raw(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }));          // a notification gets no reply
   ok((await c.send("initialize", { protocolVersion: "1999-01-01" })).result.protocolVersion === "2025-06-18", "an unknown protocol version falls back to the newest");
   const tools = (await c.send("tools/list")).result.tools;
-  ok(tools.map((t) => t.name).join(",") === "decode_identifier,read_indicator,search_vessels,country_sources,list_checks,hash_file,case_add,case_report", "the eight tools");
+  ok(tools.map((t) => t.name).join(",") === "decode_identifier,read_indicator,extract_indicators,search_vessels,country_sources,list_checks,hash_file,case_add,case_report", "the nine tools");
   ok(tools.every((t) => t.description.length > 40 && t.inputSchema.type === "object") && tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).join() === "case_add", "only case_add is marked as writing");
   ok((await c.send("nope/nope")).error.code === -32601, "unknown method");
 
@@ -41,6 +41,9 @@ function client(cmd, args, opts) {
   ok(/Private network/.test(r.text) && !/Where it can be looked up/.test(r.text), "a private address gets no lookup pages");
   ok(/Coordinates: 48\.8584, 2\.2945/.test((await c.call("read_indicator", { value: "48.8584, 2.2945" })).text), "coordinates");
 
+  r = await c.call("extract_indicators", { text: "C2 at 198.51.100[.]23 and hxxps://login.example[.]com/a; see report.pdf, CVE-2021-44228." });
+  ok(/4 indicators in \d+ characters: 1 IPv4 address, 1 domain, 1 link and 1 CVE\./.test(r.text) && /198\.51\.100\.23 {2}\[share as: 198\[\.\]51\[\.\]100\[\.\]23\]/.test(r.text) && /written defanged/.test(r.text) && /host of a link/.test(r.text) && !/report\.pdf/.test(r.text) && /Nothing was looked up/.test(r.text), "indicators are pulled out of a text, defanged, without the file name");
+  ok(/No indicators found/.test((await c.call("extract_indicators", { text: "nothing to see here" })).text), "a text with none");
   r = await c.call("search_vessels", { query: "413212230" });
   ok(/Da Yang Hao/.test(r.text) && /matched on an identifier/.test(r.text) && /Sources: /.test(r.text) && /Confidence: /.test(r.text), "a vessel is found by MMSI with its sources and confidence");
   ok(/Not on the list/.test((await c.call("search_vessels", { query: "999999999" })).text) && /may still be state-linked/.test((await c.call("search_vessels", { query: "999999999" })).text), "absence from the list is reported as meaning nothing");
@@ -48,7 +51,7 @@ function client(cmd, args, opts) {
   ok(/India: \d+ public-record/.test(r.text) && /github\.com\/Ghongha007\/india-osint/.test(r.text) && /last checked \d{4}-/.test(r.text), "a country with a list");
   ok(/no list yet/.test((await c.call("country_sources", { country: "KE" })).text), "a country without one");
   r = await c.call("list_checks", {});
-  ok((r.text.match(/- Question: /g) || []).length === 10 && /call the read_indicator tool/.test(r.text) && /in the dashboard only/.test(r.text) && /python3 -m aitrace/.test(r.text), "every check is listed with how to run it");
+  ok((r.text.match(/- Question: /g) || []).length === 12 && /call the read_indicator tool/.test(r.text) && /call the extract_indicators tool/.test(r.text) && /in the dashboard only/.test(r.text) && /python3 -m aitrace/.test(r.text), "every check is listed with how to run it");
 
   r = await c.call("hash_file", { path: "empty.bin" });
   ok(/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855/.test(r.text), "hash of an empty file");

@@ -10,6 +10,21 @@
   ],
   "tools": [
     {
+      "id": "photo-details",
+      "name": "photo-details",
+      "title": "Photo details",
+      "icon": "image",
+      "group": "photo",
+      "question": "What does this photo's metadata say?",
+      "does": "Shows everything the file records about itself: camera, times, place, software, captions and credits. Then helps you search for earlier copies of the picture.",
+      "limit": "Metadata can be wrong, edited or removed, and most social platforms strip it, so finding none says nothing about the photo. A search engine's index is not the whole web.",
+      "accepts": ["image"],
+      "input": {"file": "#file"},
+      "capture": {"text": ["#facts", "#meta .card"], "images": ["#photo"], "started": "#out:not([hidden])"},
+      "code": "https://github.com/OSINT-JOURNO/gelert",
+      "native": true
+    },
+    {
       "id": "aitrace",
       "name": "aitrace",
       "title": "AI traces",
@@ -132,6 +147,21 @@
       "accepts": ["indicator", "coords"],
       "input": {"query": "q"},
       "capture": {"text": ["#results"], "started": "#results .card", "query": "#q"},
+      "code": "https://github.com/OSINT-JOURNO/gelert",
+      "native": true
+    },
+    {
+      "id": "extract",
+      "name": "extract",
+      "title": "Extract",
+      "icon": "list",
+      "group": "code",
+      "question": "Which indicators are in this text?",
+      "does": "Pulls every IP address, domain, link, file hash, CVE, ATT&CK ID and AS number out of a report or a log, defanged and ready to copy or download.",
+      "limit": "It lists whatever matches a known format, so a version number can pass for an IP address and a file name for a domain. It misses indicators that are split up or inside images, and it can't tell a bad address from a good one.",
+      "accepts": ["doc", "text"],
+      "input": {"file": "#file", "query": "q"},
+      "capture": {"text": ["#summary", "#results .card"], "started": "#out:not([hidden])"},
       "code": "https://github.com/OSINT-JOURNO/gelert",
       "native": true
     },

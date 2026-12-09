@@ -9,6 +9,7 @@ An agent is good at deciding what to check next. It is bad at knowing which coun
 - **`gelert` tools** (run on your computer, no network use):
   - `decode_identifier`: MMSI, IMO number, call sign, ICAO hex, aircraft registration, squawk, each fact with its official source
   - `read_indicator`: what an IP address, domain, URL, hash, CVE, ATT&CK ID, AS number or pair of coordinates is, by its format, with cautions and a list of lookup pages (it opens none)
+  - `extract_indicators`: every IP address, domain, link, hash, CVE, ATT&CK ID and AS number in a report or a log, plain and defanged
   - `search_vessels`: OSINT JOURNO's list of Chinese state-linked vessels, with sources and confidence
   - `country_sources`: the checked list of public records for a country
   - `list_checks`: every Gelert check, its limit and how to run it

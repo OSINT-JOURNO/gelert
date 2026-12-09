@@ -1,4 +1,4 @@
-<img src="assets/icon.svg" width="96" align="right" alt="The Gelert mark: a hound's head in profile, with blood on its muzzle">
+<img src="assets/medal.svg" width="120" align="right" alt="The Gelert mark: a hound's head in profile, with blood on its muzzle, inside a ring of gold knotwork">
 
 # Gelert
 
@@ -9,7 +9,7 @@
 ## What you can do with it
 
 - **Drop a file once, ask several questions.** Drop a photo and Gelert offers the tools that read photos. Open one, and the file is passed to it. Open the next, and one button passes the same file again.
-- **Paste anything into the search box.** A ship's MMSI, an aircraft's hex code, an IP address, a defanged link, a file hash, a CVE, an ATT&CK ID, a pair of coordinates or a country's name. Gelert works out what it is and offers the right tool. Press `Ctrl K` (or `/`) from anywhere.
+- **Paste anything into the search box.** A ship's MMSI, an aircraft's hex code, an IP address, a defanged link, a file hash, a CVE, an ATT&CK ID, a pair of coordinates, a country's name, or a whole paragraph from a report. Gelert works out what it is and offers the right tool. Press `Ctrl K` (or `/`) from anywhere.
 - **Keep a case file.** Press *Save result to case* and the tool's result is logged with the time, the tool's version, the file's name and its SHA-256, and a note field for what you made of it. Export the case as a report (HTML, Markdown) or as a file a colleague can import.
 
 ![A tool open in the dashboard with the case file beside it](docs/case.png)
@@ -18,6 +18,7 @@
 
 | You have | Question | Tool |
 |---|---|---|
+| A photo | What does this photo's metadata say? | photo-details |
 | A photo | Does this file say it was made with AI? | [aitrace](https://github.com/Ghongha007/aitrace) |
 | A photo | When could this photo have been taken? | [photo-time-check](https://github.com/Ghongha007/photo-time-check) |
 | A photo | Which military aircraft is in this photo? | [aircraft-shortlist](https://github.com/Ghongha007/aircraft-shortlist) |
@@ -26,6 +27,7 @@
 | A code | What does this ship or aircraft code tell you? | [id-decoder](https://github.com/Ghongha007/id-decoder) |
 | A code | Is this a known Chinese state-linked vessel? | vessel-list, over the [china-state-vessels](https://github.com/OSINT-JOURNO/china-state-vessels) dataset |
 | An indicator or a place | What is this indicator, and where can I look it up? | pivot |
+| A report or a log | Which indicators are in this text? | extract |
 | A draft or an AI summary | Does this draft say what its sources say? | [Groundline](https://github.com/Ghongha007/groundline) |
 | A country | Where are the public records for this country? | [OSINT Globe](https://github.com/Ghongha007/osint-globe) |
 
@@ -75,7 +77,8 @@ The dashboard shows each tool's page in a frame served from the same place. That
 - `index.html`, `style.css`, `app.js`: the dashboard
 - `core.js`: reading what was typed, indicator formats, the report writer (no page needed; tested with Node)
 - `store.js`: the case file in IndexedDB
-- `tools/pivot`, `tools/vessels`: the two tools that live in this repository
+- `tools/pivot`, `tools/extract`, `tools/vessels`, `tools/photo-details`: the four tools that live in this repository
+- `assets/make_marks.py`: draws the logo and the knotwork from geometry
 - `agent/`: the agent pack (its `mcp/lib` and `vendor` folders are copies made by `sync_tools.py`)
 - `gelert.py`: the local server
 
@@ -110,7 +113,7 @@ drives the real dashboard in Chrome: search, passing a file to tools, saving res
 
 ## Licences
 
-Gelert's own code (the dashboard, pivot, vessel-list) is MIT. The copies in `tools/` belong to their tools and keep their licences:
+Gelert's own code (the dashboard, pivot, extract, vessel-list, photo-details) is MIT. The typefaces in `assets/fonts` (Inter, DM Serif Display) are under the SIL Open Font License, and `data/tlds.json` is IANA's public list of top-level domains. The copies in `tools/` belong to their tools and keep their licences:
 
 - **aitrace, Groundline, photo-time-check, video-keyframes, id-decoder, aircraft-shortlist, ship-spotter, OSINT Globe:** MIT (code).
 - **ship-spotter's model** is downloaded from Hugging Face when you load it, and is **CC BY-NC-SA 4.0: non-commercial use only.** It was trained on ShipRSImageNet, which is for academic, non-commercial use (Zhang et al., 2021, [doi:10.1109/JSTARS.2021.3104230](https://doi.org/10.1109/JSTARS.2021.3104230)).
@@ -121,7 +124,9 @@ Gelert's own code (the dashboard, pivot, vessel-list) is MIT. The copies in `too
 
 ## The name
 
-In the Welsh legend, Prince Llywelyn came home from the hunt to find his baby's cradle overturned and his hound Gelert with blood on his muzzle. He killed the dog on the spot. Then he heard the child cry, unharmed, beside the body of the wolf that Gelert had fought off.
+In the Welsh legend, Prince Llywelyn came home from the hunt to find his baby's cradle overturned and his hound Gelert with blood on his muzzle. He killed the dog on the spot.
+
+Then he heard the child cry, unharmed, beside the body of the wolf that Gelert had fought off.
 
 Everything looked obvious, and it was wrong.
 

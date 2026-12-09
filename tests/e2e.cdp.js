@@ -49,11 +49,11 @@ async function run() {
 
   // ---- home
   await open();
-  check(await ev(`document.querySelectorAll("#groups a.card").length`) === 10, "home lists the ten tools");
-  check(await ev(`document.querySelectorAll("#nav a").length`) === 11, "side list has every tool and a home link");
+  check(await ev(`document.querySelectorAll("#groups a.card").length`) === 12, "home lists the twelve tools");
+  check(await ev(`document.querySelectorAll("#nav a").length`) === 13, "side list has every tool and a home link");
   check(await ev(`document.querySelectorAll("#elsewhere a.card").length`) >= 8, "tools that run elsewhere are listed");
   await ev(`document.querySelector('#filters [data-group="code"]').click()`);
-  check(await ev(`[...document.querySelectorAll("#groups a.card")].filter((c) => !c.hidden).map((c) => c.querySelector(".c-title").textContent).join(",")`) === "ID decoder,Vessel list,Pivot", "a filter button leaves only that kind of tool");
+  check(await ev(`[...document.querySelectorAll("#groups a.card")].filter((c) => !c.hidden).map((c) => c.querySelector(".c-title").textContent).join(",")`) === "ID decoder,Vessel list,Pivot,Extract", "a filter button leaves only that kind of tool");
   await ev(`document.querySelector('#filters [data-group=""]').click()`);
   check(await ev(`[...document.querySelectorAll("#groups a.card")].every((c) => !c.hidden) && [...document.querySelectorAll("#groups .c-title")].every((n) => n.textContent.length <= 16)`), "All shows every tool again, and every title is short");
   check(await ev(`T.count()`) === 0, "a new browser starts with an empty case");
@@ -103,9 +103,9 @@ async function run() {
   await waitFor(`/^[0-9a-f]{64}$/.test((document.querySelector("#picked .mono") || {}).textContent || "")`);
   const sha = await ev(`document.querySelector("#picked .mono").textContent`);
   const qs = await ev(`[...document.querySelectorAll("#picked .p-qs button")].map((b) => b.textContent)`);
-  check(qs.length === 4 && qs[0] === "Does this file say it was made with AI?", "an image offers the four image questions", qs);
+  check(qs.length === 5 && qs[0] === "What does this photo's metadata say?" && qs[1] === "Does this file say it was made with AI?", "an image offers the five image questions", qs);
   await shot("05-file-picked");
-  await ev(`document.querySelector("#picked .p-qs button").click()`);
+  await ev(`[...document.querySelectorAll("#picked .p-qs button")].find((b) => /made with AI/.test(b.textContent)).click()`);
   await waitFor(`/DECLARED AI-GENERATED/.test((T.q("aitrace", "#result") || {}).innerText || "")`, 120000);
   check(true, "aitrace received the file from the dashboard and read it");
   check(await ev(`T.save()`) === 1, "aitrace result saved");
@@ -154,7 +154,8 @@ async function run() {
 
   // ---- a document: it becomes a source in Groundline, and the note says what to do next
   await goto("#/"); await ev(`T.pickFile("tools/groundline/examples/audit_report.txt", "audit_report.txt", "text/plain")`);
-  await waitFor(`document.querySelectorAll("#picked .p-qs button").length === 1`);
+  await waitFor(`document.querySelectorAll("#picked .p-qs button").length === 2`);
+  check((await ev(`[...document.querySelectorAll("#picked .p-qs button")].map((b) => b.textContent).join("|")`)) === "Does this draft say what its sources say?|Which indicators are in this text?", "a document offers Groundline and the extractor");
   await ev(`document.querySelector("#picked .p-qs button").click()`);
   await waitFor(`T.q("groundline", "#files").files.length === 1 && /added as a source/.test(document.getElementById("handoff").textContent)`, 120000);
   await ev(`(async () => { T.q("groundline", "#draft").value = await (await fetch("tools/groundline/examples/ai_summary.md")).text(); T.q("groundline", "#go").click(); })()`);
@@ -162,6 +163,34 @@ async function run() {
   check(await ev(`T.save()`) === 1, "Groundline result saved");
   en = await ev(`T.entries()`); const gl = en[en.length - 1];
   check(/audit_report\.txt/.test(gl.input) && /NO MATCH/.test(gl.text) && /146/.test(gl.text), "the Groundline entry names the source file and keeps the flags", { input: gl.input, text: gl.text.slice(0, 160) });
+
+  // ---- photo details: metadata from a file with known fields, and the picture ready for a search
+  await goto("#/"); await ev(`T.pickFile("tests/files/exif.jpg", "exif.jpg", "image/jpeg")`);
+  await waitFor(`document.querySelectorAll("#picked .p-qs button").length === 5`);
+  await ev(`document.querySelector("#picked .p-qs button").click()`);
+  await waitFor(`!T.q("photo-details", "#out").hidden && !T.q("photo-details", "#search").hidden`, 20000);
+  const pd = await ev(`T.q("photo-details", "#out").innerText`);
+  check(/TestCam/.test(pd) && /2026-08-10 16:31:05\.42 \+03:00/.test(pd) && /-1\.286400, 36\.817200/.test(pd) && /Metadata found\s+Exif/.test(pd) && /[0-9a-f]{64}/.test(pd), "photo details shows the camera, time, place and hash", pd.slice(0, 300));
+  await ev(`T.q("photo-details", "#flip").click()`);
+  check(await ev(`T.q("photo-details", "#flip").getAttribute("aria-pressed")`) === "true" && (await ev(`T.q("photo-details", "#photo").width`)) > 0, "the picture can be mirrored for a second search");
+  check(await ev(`T.save()`) === 1, "photo details saved");
+  en = await ev(`T.entries()`); const ph = en[en.length - 1];
+  check(ph.imgs === 1 && /Make: TestCam/.test(ph.text) && /Position: -1\.286400/.test(ph.text) && /exif\.jpg/.test(ph.input) && !/Look at this place/.test(ph.text), "its entry has the fields as label: value lines and the picture", { text: ph.text.slice(0, 200), imgs: ph.imgs });
+  await ev(`[...T.doc("photo-details").querySelectorAll("a")].find((a) => /Look at this place/.test(a.textContent)).click()`);
+  await waitFor(`location.hash.startsWith("#/t/pivot") && /Coordinates/.test(T.q("pivot", "#results").innerText) && /-1\.2864, 36\.8172/.test(T.q("pivot", "#results").innerText)`);
+  check(true, "the place in the metadata opens in pivot");
+
+  // ---- the extractor: from the search box, and from its own example
+  await ev(`T.type("seen 203.0.113.7 and evil.example.com today")`);
+  const s4 = await ev(`T.sugg()`);
+  check(/^Extract \| Pull 2 indicators out of this text/.test(s4[0]), "a pasted sentence with indicators offers the extractor", s4);
+  await ev(`T.key("Enter")`);
+  await waitFor(`!T.q("extract", "#out").hidden && /2 indicators/.test(T.q("extract", "#summary").textContent)`);
+  await ev(`T.q("extract", "#example").click()`);
+  await waitFor(`/1[0-9] indicators/.test(T.q("extract", "#summary").textContent)`);
+  const ex = await ev(`T.q("extract", "#results").innerText`);
+  check(/203\.0\.113\.47/.test(ex) && /203\[\.\]0\[\.\]113\[\.\]47/.test(ex) && /written defanged/.test(ex) && /private network/.test(ex) && /CVE-2021-44228/.test(ex) && /T1059\.001/.test(ex) && /host of a link/.test(ex), "the example lists plain and defanged values with notes", ex.slice(0, 300));
+  check(await ev(`T.save()`) === 1, "extract result saved");
 
   // ---- going back to an earlier tool keeps its result
   await goto("#/t/id-decoder"); await sleep(400);
@@ -173,18 +202,18 @@ async function run() {
   await ev(`document.activeElement.value = "Checked against the port authority notice. <b>bold</b>"; document.activeElement.dispatchEvent(new Event("input", { bubbles: true }))`);
   await sleep(700);
   const total = await ev(`T.count()`);
-  check(total === 9, "nine entries in the case", total);
+  check(total === 11, "eleven entries in the case", total);
   await ev(`T.hook(); document.getElementById("expHtml").click(); document.getElementById("expMd").click(); document.getElementById("expJson").click()`);
   const [html, md, json] = await ev(`Promise.all(T.blobs.map((b) => b.text()))`);
-  check(html.includes("Test &lt;case&gt;") && !html.includes("<b>bold</b>") && html.includes(sha) && (html.match(/<section class="entry">/g) || []).length === 9 && (html.match(/<img /g) || []).length >= 4, "the HTML report has every entry, the hash and the images, with text escaped");
+  check(html.includes("Test &lt;case&gt;") && !html.includes("<b>bold</b>") && html.includes(sha) && (html.match(/<section class="entry">/g) || []).length === 11 && (html.match(/<img /g) || []).length >= 4, "the HTML report has every entry, the hash and the images, with text escaped");
   check(md.startsWith("# Test <case>") && md.includes("`" + sha + "`") && md.includes("Method note"), "the Markdown report has the hash and the method note");
   fs.writeFileSync(path.join(OUT, "report.html"), html); fs.writeFileSync(path.join(OUT, "report.md"), md);
   await shot("07-case-file");
   await open(); await ev(`document.getElementById("caseBtn").click()`);
-  check(await ev(`T.count()`) === 9 && (await ev(`document.getElementById("caseTitle").value`)) === "Test <case>", "after a reload the case, its title and its entries are still there");
+  check(await ev(`T.count()`) === 11 && (await ev(`document.getElementById("caseTitle").value`)) === "Test <case>", "after a reload the case, its title and its entries are still there");
   check((await ev(`[...document.querySelectorAll("#entries textarea")].pop().value`)).startsWith("Checked against"), "the note was kept");
   await ev(`(() => { const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(json)}], "case.json", { type: "application/json" })); const i = document.getElementById("impJson"); i.files = dt.files; i.dispatchEvent(new Event("change", { bubbles: true })); })()`);
-  await waitFor(`document.getElementById("caseSel").options.length === 2 && T.count() === 9`);
+  await waitFor(`document.getElementById("caseSel").options.length === 2 && T.count() === 11`);
   check(true, "an exported case file imports as a second case with the same entries");
   await ev(`(() => { const dt = new DataTransfer(); dt.items.add(new File(["{not json"], "x.json")); const i = document.getElementById("impJson"); i.files = dt.files; i.dispatchEvent(new Event("change", { bubbles: true })); })()`);
   await waitFor(`/isn't a Gelert case/.test(T.toast())`); check(true, "a file that isn't a case is refused");
@@ -192,7 +221,7 @@ async function run() {
   // ---- the ship model (slow: only with --models)
   if (MODELS) {
     await goto("#/"); await ev(`T.pickFile("tools/ship-spotter/examples/norfolk-2025-naip.jpg", "norfolk-2025-naip.jpg", "image/jpeg")`);
-    await waitFor(`document.querySelectorAll("#picked .p-qs button").length === 4`);
+    await waitFor(`document.querySelectorAll("#picked .p-qs button").length === 5`);
     await ev(`[...document.querySelectorAll("#picked .p-qs button")].find((b) => /ships/.test(b.textContent)).click()`);
     await waitFor(`/is waiting\\. Load the model/.test(document.getElementById("handoff").textContent)`, 20000);
     check(true, "ship-spotter says the file is waiting for the model");

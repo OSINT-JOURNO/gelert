@@ -17,7 +17,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const load = (f) => JSON.parse(readFileSync(path.join(HERE, "lib", "data", f), "utf8"));
 const NAME = "gelert", PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const reg = load("tools.json"), lock = load("tools.lock.json"), vessels = load("vessels.json"), countries = load("countries.json").countries;
-const rs = load("registration_squawk.json"), callsigns = load("callsign_series.json");
+const rs = load("registration_squawk.json"), callsigns = load("callsign_series.json"), tlds = new Set(load("tlds.json").tlds);
 const tables = { mid: load("mid.json"), mmsi: load("mmsi_rules.json"), callsigns, callsignIdx: callsignIndex(callsigns.series), icao: load("icao24.json"), marks: rs.marks, squawks: rs.squawks };
 const DASHBOARD = reg.site;
 const KINDS = ["MMSI", "IMO", "CALLSIGN", "ICAO24", "NNUMBER", "REGISTRATION", "SQUAWK"];
@@ -46,6 +46,15 @@ function read_indicator({ value }) {
     + "\n\nThis reads the format only. It did not check whether the address is live, the domain registered, the hash malicious or the CVE real.";
 }
 
+function extract_indicators({ text: t }) {
+  const r = G.extractIndicators(text(t, 2000000), { tlds });
+  if (!r.items.length) return `No indicators found in ${r.chars.toLocaleString("en")} characters.`;
+  return `${r.items.length} indicator${r.items.length === 1 ? "" : "s"} in ${r.chars.toLocaleString("en")} characters: ${G.countsText(r.counts)}${r.truncated ? " (the text was too long to read in full)" : ""}.\n\n`
+    + G.EXTRACT_ORDER.filter((k) => r.counts[k]).map((k) => `${G.TYPE_NAME[k]} (${r.counts[k]})\n` + r.items.filter((i) => i.type === k).map((i) =>
+      `- ${i.value}${i.defanged !== i.value ? `  [share as: ${i.defanged}]` : ""}${i.derived ? "" : `  seen ${i.count}×`}${[i.note, i.wasDefanged ? "written defanged" : ""].filter(Boolean).length ? `  (${[i.note, i.wasDefanged ? "written defanged" : ""].filter(Boolean).join("; ")})` : ""}`).join("\n")).join("\n\n")
+    + "\n\nThis lists whatever matches a known format. A version number can pass for an IP address and a file name for a domain, and a report names clean addresses beside bad ones: read each item in its context. Nothing was looked up.";
+}
+
 const VESSEL_FIELDS = [["name_zh", "Chinese name"], ["former_names", "Former names"], ["category", "Category"], ["hull_number", "Hull number"], ["imo", "IMO number"], ["mmsi", "MMSI"], ["call_sign", "Call sign"], ["flag", "Flag"],
   ["operator", "Operator"], ["home_port", "Home port"], ["type_or_class", "Type or class"], ["built_year", "Built"], ["notable_activity", "Reported activity"], ["label_source", "Who says so"], ["label_tier", "Kind of label"],
   ["confidence", "Confidence"], ["confidence_reason", "Why that confidence"], ["registry_check", "Register check"], ["sources", "Sources"], ["identifier_sources", "Identifiers from"], ["last_checked", "Last checked"]];
@@ -71,7 +80,7 @@ function country_sources({ country }) {
 
 function list_checks() {
   const groups = Object.fromEntries(reg.groups.map((g) => [g.id, g.title]));
-  const here = { "id-decoder": "decode_identifier", pivot: "read_indicator", vessels: "search_vessels", "osint-globe": "country_sources" };
+  const here = { "id-decoder": "decode_identifier", pivot: "read_indicator", extract: "extract_indicators", vessels: "search_vessels", "osint-globe": "country_sources" };
   const cli = { aitrace: "python3 -m aitrace <file>   (github.com/Ghongha007/aitrace)", groundline: "groundline check -s <source> -d <draft>   (github.com/Ghongha007/groundline)" };
   return "Gelert's checks. Each answers one question and has a stated limit; give the limit whenever you report a result.\n\n" + reg.tools.map((t) =>
     [`${t.title} (${t.name}) · ${groups[t.group]}`, `- Question: ${t.question}`, `- Limit: ${t.limit}`,
@@ -107,7 +116,7 @@ async function case_add(a) {
   const file = text(a.case_file, 1024);
   if (!/\.json$/i.test(file)) throw new ToolError("case_file must end in .json");
   const full = inside(file, "The case file"), existing = readCase(full);
-  const called = { decode_identifier: "id-decoder", read_indicator: "pivot", search_vessels: "vessels", country_sources: "osint-globe" }[a.tool];   // an agent usually gives the name of the tool it called
+  const called = { decode_identifier: "id-decoder", read_indicator: "pivot", extract_indicators: "extract", search_vessels: "vessels", country_sources: "osint-globe" }[a.tool];   // an agent usually gives the name of the tool it called
   const known = reg.tools.find((t) => t.id === (called || a.tool) || t.name === a.tool || t.title === a.tool);
   const toolName = text(a.tool, 60), result = text(a.result, 20000);
   let input = { kind: "none" };
@@ -135,6 +144,8 @@ const TOOLS = [
     { value: S("The identifier, e.g. 413212230, 9861342, BQPY, 780A1B, B-18901, 7700"), kind: S("Force one reading instead of detecting it", { enum: KINDS }) }, ["value"], true],
   [read_indicator, "Say what a network indicator or a pair of coordinates is, by its format: IPv4 or IPv6 address (and whether it is public, private or reserved), domain, URL, file hash, CVE, MITRE ATT&CK ID, AS number, or coordinates. Understands defanged forms such as hxxps://example[.]com. Returns cautions and a list of lookup pages. Looks nothing up itself.",
     { value: S("The indicator or coordinates, e.g. 8.8.8.8, example[.]com, CVE-2021-44228, T1566, 48.8584, 2.2945") }, ["value"], true],
+  [extract_indicators, "Pull every indicator out of a text: IP addresses, domains, links, email addresses, file hashes, CVEs, MITRE ATT&CK IDs and AS numbers. Reads defanged forms, returns each item plain and defanged with how often it was seen, and flags private addresses and likely file names. Use it on a report, an advisory, email headers or a log. Looks nothing up.",
+    { text: S("The text to search, up to about two million characters") }, ["text"], true],
   [search_vessels, "Search OSINT JOURNO's open list of Chinese state-linked vessels (research and survey ships, navy survey, intelligence and space-tracking ships, coast guard cutters, boats reported as maritime militia) by name, IMO, MMSI, call sign or hull number. Returns each match with its sources, who applies the label and the list's confidence.",
     { query: S("A ship's name (English or Chinese) or an identifier") }, ["query"], true],
   [country_sources, "Find OSINT JOURNO's checked list of public records and open-data sources for a country: company registers, courts, procurement, sanctions and more. Returns the list's address, topics and the date its links were last checked.",

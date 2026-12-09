@@ -156,7 +156,7 @@
     [/^TA\d{4}$/, "Tactic", (id) => `tactics/${id}/`], [/^G\d{4}$/, "Group", (id) => `groups/${id}/`], [/^S\d{4}$/, "Software", (id) => `software/${id}/`],
     [/^M\d{4}$/, "Mitigation", (id) => `mitigations/${id}/`], [/^C\d{4}$/, "Campaign", (id) => `campaigns/${id}/`], [/^DS\d{4}$/, "Data source", (id) => `datasources/${id}/`],
   ];
-  const FILE_EXT = new Set(["jpg", "jpeg", "png", "gif", "webp", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "json", "xml", "html", "htm", "php", "asp", "aspx", "jsp", "js", "css", "exe", "dll", "bat", "cmd", "scr", "msi", "iso", "img", "apk", "jar", "rar", "tar", "gz", "7z", "mp4", "mp3", "avi", "mkv", "wav", "log", "dat", "bin", "tmp", "bak", "lnk", "ps1", "vbs", "hta"]);
+  const FILE_EXT = new Set(["md", "sh", "py", "rs", "pl", "zip", "mov", "so", "cc", "ps", "ml", "ts", "vb", "gd", "jpg", "jpeg", "png", "gif", "webp", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "json", "xml", "html", "htm", "php", "asp", "aspx", "jsp", "js", "css", "exe", "dll", "bat", "cmd", "scr", "msi", "iso", "img", "apk", "jar", "rar", "tar", "gz", "7z", "mp4", "mp3", "avi", "mkv", "wav", "log", "dat", "bin", "tmp", "bak", "lnk", "ps1", "vbs", "hta"]);
   const P = (name, url, shows) => ({ name, url, shows });
   const IP_CAUTION = "An IP address identifies a network connection, not a person or a place. Many users can sit behind one address (hosting, VPNs, proxies, mobile networks), and location databases are often wrong.";
 
@@ -293,6 +293,59 @@
     return out;
   }
 
+  // ---------------------------------------------------------------- every indicator in a text
+  const MARK = "\uE000";   // left where a defanged form was read, so an item can say it was written that way
+  const EXTRACT_ORDER = ["ipv4", "ipv6", "domain", "url", "email", "hash", "cve", "attack", "asn"];
+  const TYPE_ONE = { ipv4: "IPv4 address", ipv6: "IPv6 address", domain: "domain", url: "link", email: "email address", hash: "file hash", cve: "CVE", attack: "ATT&CK ID", asn: "AS number" };
+  const TYPE_MANY = { ipv4: "IPv4 addresses", ipv6: "IPv6 addresses", domain: "domains", url: "links", email: "email addresses", hash: "file hashes", cve: "CVEs", attack: "ATT&CK IDs", asn: "AS numbers" };
+  // "4 IPv4 addresses, 1 link and 2 CVEs"
+  const countsText = (counts) => { const parts = EXTRACT_ORDER.filter((t) => counts[t]).map((t) => `${counts[t]} ${counts[t] === 1 ? TYPE_ONE[t] : TYPE_MANY[t]}`); return parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts.join(""); };
+  const TYPE_NAME = { ipv4: "IPv4 addresses", ipv6: "IPv6 addresses", domain: "Domains", url: "Links", email: "Email addresses", hash: "File hashes", cve: "CVEs", attack: "ATT&CK IDs", asn: "AS numbers" };
+  // opts.tlds: a Set of real top-level domains, which stops "report.pdf" and "end.The" being listed as domains.
+  // opts.hosts === false: don't also list the host of each link.
+  function extractIndicators(text, opts) {
+    const o = opts || {}, tlds = o.tlds || null, full = String(text ?? ""), src = full.slice(0, 2000000)
+      .replace(/\[:\/\/\]/g, "://" + MARK).replace(/\[:\]/g, ":" + MARK)
+      .replace(/ ?(\[\.\]|\(\.\)|\{\.\}|\[dot\]|\(dot\)) ?/gi, "." + MARK).replace(/ ?(\[at\]|\(at\)|\[@\]) ?/gi, "@" + MARK)
+      .replace(/\bh(?:xx|\*\*)p(s?)(?=:\/\/)/gi, (_, sec) => `http${sec}${MARK}`);
+    const realTld = (host) => { const t = host.slice(host.lastIndexOf(".") + 1).toLowerCase(); return !tlds || t.startsWith("xn--") || tlds.has(t); };
+    const found = new Map();
+    const add = (type, value, defanged, wasDefanged, note, derived) => {
+      const k = type + " " + value, it = found.get(k);
+      if (it) { if (!derived) it.count++; it.wasDefanged = it.wasDefanged || wasDefanged; return; }
+      found.set(k, { type, value, defanged, wasDefanged, note, count: derived ? 0 : 1, derived: !!derived });
+    };
+    const noteFor = (r) => (r.type === "ipv4" || r.type === "ipv6" ? (r.public ? "" : r.facts[1].value.toLowerCase()) : r.type === "hash" ? r.algo : r.type === "attack" ? r.kind.toLowerCase()
+      : r.type === "asn" ? (r.public ? "" : "not a public number") : r.type === "domain" && FILE_EXT.has(r.value.slice(r.value.lastIndexOf(".") + 1)) ? "may be a file name" : "");
+    for (const raw of src.split(/[\s<>"'`,;|(){}\[\]\\]+/)) {
+      if (raw.length < 4 || raw.length > 2048) continue;
+      const was = raw.includes(MARK), t = raw.split(MARK).join("");
+      const tries = [t];
+      if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) {                    // "src=1.2.3.4" and "host:example.com" in logs
+        if (t.includes("=")) tries.push(t.slice(t.lastIndexOf("=") + 1));
+        const kv = /^[a-z_-]{2,20}:(?!:)(.+)$/i.exec(t); if (kv) tries.push(kv[1]);
+      }
+      for (const c of tries) {
+        const clean = c.endsWith("::") ? c : c.replace(/:+$/, "");
+        const rs = parseIndicator(clean).filter((r) => EXTRACT_ORDER.includes(r.type) && (r.type !== "domain" || realTld(r.value)) && (r.type !== "email" || realTld(r.domain))
+          && (r.type !== "url" || r.hostIsIp || /^[a-z][a-z0-9+.-]*:\/\//i.test(clean) || realTld(r.host)));
+        if (!rs.length) continue;
+        for (const r of rs) {
+          add(r.type, r.value, r.defanged, was, noteFor(r));
+          if (r.type === "url" && o.hosts !== false && r.host) for (const h of parseIndicator(r.host).filter((x) => x.type === "ipv4" || x.type === "ipv6" || (x.type === "domain" && realTld(x.value)))) add(h.type, h.value, h.defanged, false, "host of a link", true);
+        }
+        break;
+      }
+      if (found.size >= 5000) break;
+    }
+    const items = [...found.values()].sort((a, b) => EXTRACT_ORDER.indexOf(a.type) - EXTRACT_ORDER.indexOf(b.type));
+    const counts = {}; for (const it of items) counts[it.type] = (counts[it.type] || 0) + 1;
+    return { items, counts, chars: Math.min(full.length, 2000000), truncated: full.length > 2000000 || found.size >= 5000 };
+  }
+  // A cell that starts with = + - or @ would run as a formula when the file is opened in a spreadsheet: quote it.
+  const csvCell = (v) => { const t = String(v ?? ""), safe = /^[=+\-@\t\r]/.test(t) ? "'" + t : t; return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
+  const indicatorsCSV = (items) => ["type,value,defanged,times_seen,note", ...items.map((i) => [i.type, i.value, i.defanged, i.count, i.note].map(csvCell).join(","))].join("\r\n") + "\r\n";
+
   // ---------------------------------------------------------------- ship and aircraft identifiers
   // How strongly a typed string looks like something id-decoder reads: 2 = clearly, 1 = possibly, 0 = no.
   function craftLikeness(s) {
@@ -333,6 +386,10 @@
     for (const r of readings) {
       out.push({ tool: "pivot", param: { q: t }, score: r.type === "attack" ? 78 : 90, label: `${r.title}: ${short(r.value)}`, detail: r.public === false ? "not a public address" : "what it is and where to look it up" });
       if (r.type === "coords" && has("photo-time-check")) out.push({ tool: "photo-time-check", param: { coords: { lat: r.lat, lon: r.lon } }, score: 60, label: "Test a time at this place", detail: "sun and shadows" });
+    }
+    if (has("extract") && /\s/.test(t) && !readings.length) {
+      const n = extractIndicators(t, { tlds: (ctx || {}).tlds, hosts: false }).items.length;
+      if (n >= 2) out.push({ tool: "extract", param: { q: t.slice(0, 4000) }, score: 86, label: `Pull ${n} indicators out of this text`, detail: "defanged, ready to copy" });
     }
     const craft = has("id-decoder") && !readings.some((r) => ["ipv4", "ipv6", "url", "domain", "email", "coords", "cve"].includes(r.type)) ? craftLikeness(t) : 0;
     if (craft) out.push({ tool: "id-decoder", param: { q: t.replace(/^IMO\s*/i, "") }, score: craft === 2 ? 88 : 52, label: `Decode ${short(t)} as a ship or aircraft identifier`, detail: "MMSI, IMO, call sign, ICAO hex, registration, squawk" });
@@ -432,5 +489,5 @@ ${body}
   }
 
   return { VERSION, esc, refang, defang, parseIPv4, parseIPv6, scopeIPv4, scopeIPv6, parseCoords, toDMS, parseIndicator, craftLikeness, matchVessels, classify, fileKind, toolsFor, fmtBytes, sha256Hex,
-    cleanEntry, cleanCase, caseJSON, reportMarkdown, reportHTML, CATEGORY, fold };
+    extractIndicators, indicatorsCSV, countsText, TYPE_NAME, EXTRACT_ORDER, cleanEntry, cleanCase, caseJSON, reportMarkdown, reportHTML, CATEGORY, fold };
 });

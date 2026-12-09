@@ -6,7 +6,10 @@ const root = path.join(__dirname, "..");
 const reg = JSON.parse(fs.readFileSync(path.join(root, "tools.json"), "utf8"));
 const vessels = JSON.parse(fs.readFileSync(path.join(root, "data/vessels.json"), "utf8")).vessels;
 const countries = JSON.parse(fs.readFileSync(path.join(root, "data/countries.json"), "utf8")).countries;
-const ctx = { tools: reg.tools, vessels, countries };
+const tlds = new Set(JSON.parse(fs.readFileSync(path.join(root, "data/tlds.json"), "utf8")).tlds);
+const ctx = { tools: reg.tools, vessels, countries, tlds };
+const PM = require("../tools/photo-details/meta.js");
+const photo = (f) => { const b = fs.readFileSync(path.join(__dirname, "files", f)); return PM.readMeta(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 let n = 0; const fail = (name, e) => { console.error("FAIL " + name + "\n  " + e.message); process.exitCode = 1; };
 const test = (name, fn) => { try { const r = fn(); if (r && r.then) r.then(() => n++, (e) => fail(name, e)); else n++; } catch (e) { fail(name, e); } };
 const one = (s) => { const r = G.parseIndicator(s); assert.equal(r.length, 1, `${s}: ${r.map((x) => x.type)}`); return r[0]; };
@@ -113,11 +116,55 @@ test("search box suggestions", () => {
   assert.equal(top("ground").tool, "groundline"); assert.equal(top("draft").tool, "groundline"); assert.equal(top("vessel").tool, "vessels"); assert.equal(top("ai traces").tool, "aitrace"); assert.deepEqual(G.classify("", ctx), []); assert.deepEqual(G.classify("zzzzqqq", ctx), []);
   for (const s of ["413212230", "India", "8.8.8.8", "ship"]) for (const x of G.classify(s, ctx)) assert.ok(reg.tools.some((t) => t.id === x.tool));
 });
+test("every indicator in a text", () => {
+  const text = `The actor used hxxps://login.example[.]com/auth?x=1 and 203.0.113.7, later 198.51.100[.]23:8443 (C2). 203.0.113.7 again.
+Dropper sha256 E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855, md5: d41d8cd98f00b204e9800998ecf8427e.
+Exploits CVE-2021-44228; techniques T1566.001, T1059. Hosted on AS15169. Contact: abuse[at]example[.]org.
+See report.pdf and readme.md, version of tool.exe. src=10.0.0.5 host:mail.example.net, [2001:db8::1]:443 end.The next. e.g. this i.e. that`;
+  const r = G.extractIndicators(text, { tlds }), got = (type) => r.items.filter((i) => i.type === type).map((i) => i.value);
+  assert.deepEqual(got("ipv4"), ["203.0.113.7", "198.51.100.23", "10.0.0.5"]); assert.deepEqual(got("ipv6"), ["2001:db8::1"]);
+  assert.deepEqual(got("domain"), ["login.example.com", "readme.md", "mail.example.net"]); assert.deepEqual(got("url"), ["https://login.example.com/auth?x=1"]);
+  assert.deepEqual(got("email"), ["abuse@example.org"]); assert.equal(got("hash").length, 2); assert.deepEqual(got("cve"), ["CVE-2021-44228"]); assert.deepEqual(got("attack"), ["T1566.001", "T1059"]); assert.deepEqual(got("asn"), ["AS15169"]);
+  const by = (v) => r.items.find((i) => i.value === v);
+  assert.equal(by("203.0.113.7").count, 2); assert.equal(by("198.51.100.23").wasDefanged, true); assert.equal(by("203.0.113.7").wasDefanged, false); assert.equal(by("10.0.0.5").note, "private network");
+  assert.equal(by("readme.md").note, "may be a file name"); assert.equal(by("login.example.com").note, "host of a link"); assert.equal(by("login.example.com").derived, true);
+  assert.equal(by("https://login.example.com/auth?x=1").defanged, "hxxps://login[.]example[.]com/auth?x=1"); assert.equal(by("abuse@example.org").defanged, "abuse[@]example[.]org");
+  assert.equal(G.extractIndicators(text, { tlds, hosts: false }).items.some((i) => i.derived), false);
+  assert.ok(G.extractIndicators("see report.pdf", {}).items.length === 1 && G.extractIndicators("see report.pdf", { tlds }).items.length === 0, "the list of real endings is what drops file names");
+  assert.deepEqual(G.extractIndicators("", { tlds }).items, []); assert.deepEqual(G.extractIndicators("plain words, nothing else. Really", { tlds }).items, []);
+  assert.equal(G.extractIndicators("x ".repeat(1200000), { tlds }).truncated, true); assert.equal(r.truncated, false); assert.equal(r.chars, text.length);
+  assert.equal(G.countsText({ ipv4: 4, url: 1, cve: 2 }), "4 IPv4 addresses, 1 link and 2 CVEs"); assert.equal(G.countsText({ asn: 1 }), "1 AS number"); assert.equal(G.countsText({}), "");
+  const csv = G.indicatorsCSV([{ type: "url", value: "=HYPERLINK(1)", defanged: 'a,"b"', count: 1, note: "+x" }]);
+  assert.equal(csv.split("\r\n")[1], `url,'=HYPERLINK(1),"a,""b""",1,'+x`);
+  const s = G.classify("seen 203.0.113.7 and evil.example.com today", ctx)[0]; assert.equal(s.tool, "extract"); assert.match(s.label, /Pull 2 indicators/);
+  assert.notEqual((G.classify("ship spotter", ctx)[0] || {}).tool, "extract");
+});
+test("photo metadata", () => {
+  for (const [f, fmt] of [["exif.jpg", "JPEG"], ["exif.png", "PNG"], ["exif.webp", "WebP"]]) {
+    const m = photo(f), v = (label) => (m.rows.find((r) => r.label === label) || {}).value;
+    assert.equal(m.format, fmt, f); assert.equal(v("Make"), "TestCam", f); assert.equal(v("Model"), "Model X", f); assert.equal(v("Software"), "Editor 2.0", f);
+    assert.equal(v("Taken (camera clock)"), "2026-08-10 16:31:05.42 +03:00", f); assert.equal(v("File changed"), "2026-08-11 09:00:00 (no time zone recorded)", f);
+    assert.equal(v("Satellite time (GPS)"), "2026-08-10 13:31:04 UTC", f); assert.equal(v("Position"), "-1.286400, 36.817200", f); assert.equal(v("Camera pointing"), "250.5° from true north", f);
+    assert.ok(Math.abs(m.gps.lat + 1.2864) < 1e-6 && Math.abs(m.gps.lon - 36.8172) < 1e-6, f); assert.ok(m.has.exif, f);
+    assert.deepEqual(m.groups.map((g) => g.title), ["Camera", "Time", "Place", "Software and editing"], f); assert.ok(m.groups[1].caveat.includes("camera clock"), f);
+  }
+  assert.equal(photo("bigendian.jpg").rows.find((r) => r.label === "Taken (camera clock)").value, "2025-12-31 23:59:58 -05:00");
+  const none = photo("none.jpg"); assert.deepEqual(none.groups, []); assert.equal(none.format, "JPEG"); assert.ok(none.width > 0 && none.height > 0);
+  const bad = photo("hostile.jpg"); assert.ok(bad.rows.some((r) => r.value.includes("<img src=x")), "hostile text is kept as text, for the page to escape");
+  assert.match(PM.readMeta(new TextEncoder().encode("not a picture at all").buffer).unread, /doesn't look like/);
+  assert.match(PM.readMeta(new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63, 0, 0, 0, 0]).buffer).unread, /HEIC files aren't read/);
+  assert.doesNotThrow(() => photo("damaged.jpg"));
+  const good = fs.readFileSync(path.join(__dirname, "files", "exif.jpg")); let seed = 1; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (const f of ["exif.jpg", "exif.png", "exif.webp"]) { const src = fs.readFileSync(path.join(__dirname, "files", f));
+    for (let i = 0; i < 1500; i++) { const b = Buffer.from(src), n = 1 + Math.floor(rnd() * 8); for (let k = 0; k < n; k++) b[Math.floor(rnd() * b.length)] = Math.floor(rnd() * 256);
+      const cut = b.subarray(0, Math.floor(rnd() * b.length) + 1); assert.doesNotThrow(() => PM.readMeta(cut.buffer.slice(cut.byteOffset, cut.byteOffset + cut.length))); } }
+  assert.ok(good.length > 0);
+});
 test("files", () => {
   assert.equal(G.fileKind("a.JPG", ""), "image"); assert.equal(G.fileKind("clip.mov", ""), "video"); assert.equal(G.fileKind("x", "video/mp4"), "video"); assert.equal(G.fileKind("r.pdf", "application/pdf"), "doc");
   assert.equal(G.fileKind("a.zip", "application/zip"), "other");
-  assert.deepEqual(G.toolsFor("image", reg.tools).map((t) => t.id), ["aitrace", "photo-time-check", "aircraft-shortlist", "ship-spotter"]);
-  assert.deepEqual(G.toolsFor("video", reg.tools).map((t) => t.id), ["video-keyframes", "aitrace"]); assert.deepEqual(G.toolsFor("doc", reg.tools).map((t) => t.id), ["groundline"]);
+  assert.deepEqual(G.toolsFor("image", reg.tools).map((t) => t.id), ["photo-details", "aitrace", "photo-time-check", "aircraft-shortlist", "ship-spotter"]);
+  assert.deepEqual(G.toolsFor("video", reg.tools).map((t) => t.id), ["video-keyframes", "aitrace"]); assert.deepEqual(G.toolsFor("doc", reg.tools).map((t) => t.id), ["groundline", "extract"]);
   assert.equal(G.fmtBytes(512), "512 bytes"); assert.equal(G.fmtBytes(1536), "1.5 KB"); assert.equal(G.fmtBytes(5 * 1024 * 1024), "5.0 MB");
 });
 test("registry is complete and every tool page exists", () => {

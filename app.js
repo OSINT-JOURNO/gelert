@@ -32,6 +32,8 @@
     doc: "M7 3h7.5L19 7.5V19.5A1.5 1.5 0 0 1 17.5 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3zM14.5 3v4.5H19M9 14.2l2.1 2.1 3.9-4.4",
     globe: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.8 2.6 2.8 15.4 0 18M12 3c-2.8 2.6-2.8 15.4 0 18",
     grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+    image: "M5 4h14a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 5 4zM3.8 16.2l4.4-4.6 3.9 4 3-3.1 5.2 5.3M15.6 9.3a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6z",
+    list: "M9 6.5h11M9 12h11M9 17.5h11M4.6 6.5h.01M4.6 12h.01M4.6 17.5h.01",
   };
   function icon(name) {
     const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
@@ -44,7 +46,8 @@
   // ---------------------------------------------------------------- load the registry and the small data files
   try {
     const get = async (p) => { const r = await fetch(p); if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); };
-    const [reg, lock, countries, vessels] = await Promise.all([get("tools.json"), get("tools.lock.json"), get("data/countries.json"), get("data/vessels.json")]);
+    const [reg, lock, countries, vessels, tlds] = await Promise.all([get("tools.json"), get("tools.lock.json"), get("data/countries.json"), get("data/vessels.json"), get("data/tlds.json")]);
+    state.tlds = new Set(tlds.tlds);
     state.tools = reg.tools; state.groups = reg.groups; state.elsewhere = reg.elsewhere; state.lock = lock; state.countries = countries.countries; state.vessels = vessels.vessels; state.dataCommit = vessels.commit;
     for (const t of reg.tools) state.byId.set(t.id, t);
   } catch (e) {
@@ -52,8 +55,27 @@
       el("p", { class: "p-meta", text: location.protocol === "file:" ? "A browser won't let a page opened straight from a folder read its own files. In the Gelert folder, run: python3 gelert.py" : String(e.message) })));
     return;
   }
-  const ctx = () => ({ tools: state.tools, countries: state.countries, vessels: state.vessels });
+  const ctx = () => ({ tools: state.tools, countries: state.countries, vessels: state.vessels, tlds: state.tlds });
   const versionOf = (tool) => { const v = state.lock[tool.id]; return v ? `${tool.name} ${v.commit}${v.modified ? " (with local changes)" : ""}` : `${tool.dataset ? `${tool.dataset} ${state.dataCommit}, ` : ""}Gelert ${G.VERSION}`; };
+
+  // ---------------------------------------------------------------- knotwork, drawn from geometry
+  // A strand is two lines: a wide one in the background colour, then the strand. A strand drawn later seems to
+  // pass over the earlier ones, so drawing short pieces again at every second crossing gives the over-and-under weave.
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const line = (pts, close, cls) => { const n = document.createElementNS(SVGNS, "path"); n.setAttribute("d", pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join("") + (close ? "Z" : "")); n.setAttribute("class", cls); return n; };
+  const strand = (g, pts, close) => g.append(line(pts, close, "k-gap"), line(pts, close, "k-line"));
+  function braidRing(g, cx, cy, R, amp, k) {                       // two strands plaited round a circle, crossing 2k times
+    const N = k * 24, at = (i, sign) => { const t = (i / N) * 2 * Math.PI, r = R + sign * amp * Math.cos(k * t); return [cx + r * Math.cos(t), cy + r * Math.sin(t)]; };
+    const A = [], B = []; for (let i = 0; i < N; i++) { A.push(at(i, 1)); B.push(at(i, -1)); }
+    strand(g, B, true); strand(g, A, true);
+    for (let j = 1; j < 2 * k; j += 2) { const mid = 6 + 12 * j, seg = []; for (let i = mid - 4; i <= mid + 4; i++) seg.push(B[((i % N) + N) % N]); strand(g, seg, false); }
+  }
+  function trinityKnot(g, cx, cy, size) {                           // the three-cornered knot: one line, three crossings
+    const N = 360, P = []; for (let i = 0; i < N; i++) { const t = (i / N) * 2 * Math.PI; P.push([cx + size * (Math.sin(t) + 2 * Math.sin(2 * t)), cy - size * (Math.cos(t) - 2 * Math.cos(2 * t))]); }
+    strand(g, P, true);
+    for (const mid of [16, 136, 256]) { const seg = []; for (let i = mid - 9; i <= mid + 9; i++) seg.push(P[((i % N) + N) % N]); strand(g, seg, false); }
+  }
+  braidRing($("braid"), 120, 120, 101.2, 8, 18); trinityKnot($("knot"), 32, 34, 9.4);
 
   // ---------------------------------------------------------------- home and the side list
   function renderHome() {

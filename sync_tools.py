@@ -20,7 +20,7 @@ VESSEL_FIELDS = ["id", "name_en", "name_zh", "former_names", "category", "hull_n
 
 AGENT_FILES = [("core.js", "agent/mcp/lib/core.cjs"), ("../id-decoder/decoder.js", "agent/mcp/lib/decoder.mjs"), ("../id-decoder/data/*.json", "agent/mcp/lib/data/"),
                ("data/vessels.json", "agent/mcp/lib/data/"), ("data/countries.json", "agent/mcp/lib/data/"), ("tools.json", "agent/mcp/lib/data/"),
-               ("tools.lock.json", "agent/mcp/lib/data/"), ("../verify-mcp/verify_mcp/*.py", "agent/vendor/verify_mcp/"), ("../verify-mcp/LICENSE", "agent/vendor/verify_mcp/LICENSE"),
+               ("tools.lock.json", "agent/mcp/lib/data/"), ("data/tlds.json", "agent/mcp/lib/data/"), ("../verify-mcp/verify_mcp/*.py", "agent/vendor/verify_mcp/"), ("../verify-mcp/LICENSE", "agent/vendor/verify_mcp/LICENSE"),
                ("../id-decoder/LICENSE", "agent/mcp/lib/LICENSE-id-decoder")]
 
 

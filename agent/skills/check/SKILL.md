@@ -29,9 +29,11 @@ Call `list_checks` if unsure. It lists every check with its question, its limit 
 | A ship or aircraft code | What does it say? | `decode_identifier`, then `search_vessels` with the same value |
 | A ship's name | Is it a known Chinese state-linked vessel? | `search_vessels` |
 | An IP, domain, URL, hash, CVE, ATT&CK ID or AS number | What is it, and where could it be looked up? | `read_indicator`. It lists lookup pages and opens none |
+| A report, an advisory or a log | Which indicators are in it? | `extract_indicators`, then `read_indicator` on the ones that matter |
 | Coordinates | Where is it, and what time fits the shadows? | `read_indicator`, then `sun_position` or `shadow_times` |
 | A web page or link | How old is it, and what did it say before? | `wayback_history`, `wayback_closest`, `domain_registration`, `certificate_names`, `dns_records` |
 | A shortened link | Where does it lead? | `expand_link`. This one contacts the link's own server, so ask first, and don't use it on a link that may be watching for visitors |
+| A photo | What does its metadata say? | photo-details, in the dashboard only |
 | A photo | Does the file say it was made with AI? | aitrace: `python3 -m aitrace <file>` if it is installed, otherwise the dashboard |
 | A photo | When could it have been taken? | `shadow_times` if the user can measure a shadow, or photo-time-check in the dashboard |
 | A photo | Has it appeared before? | `reverse_image_links` for an image that is already public online. For a file, the user searches by upload: their choice |

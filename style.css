@@ -5,7 +5,7 @@
   --bg: #f6f7f9; --panel: #ffffff; --ink: #1c2024; --muted: #5b6470; --line: #dde1e6; --accent: #0f766e; --on-accent: #ffffff;
   --red: #b4232c; --amber: #a35f00; --green: #1f7a4d; --soft: #eef1f4; --top: 60px; --side: 228px; --drawer: 410px;
   --c-photo: #0f766e; --c-video: #6d28d9; --c-satellite: #1d4ed8; --c-code: #a35f00; --c-text: #1f7a4d; --c-country: #be185d;
-  --blood: #d43a40; --tile: #0d1117; --shadow: 0 10px 30px rgba(20, 30, 45, .10);
+  --blood: #d43a40; --gold: #8f6a14; --shadow: 0 10px 30px rgba(20, 30, 45, .10);
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; --display: "DM Serif Display", Georgia, "Times New Roman", serif;
   --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
@@ -13,7 +13,7 @@
   :root { --bg: #0d1117; --panel: #151b23; --ink: #e6edf3; --muted: #9aa5b1; --line: #2a323c; --accent: #2dd4bf; --on-accent: #0d1117;
     --red: #f87171; --amber: #fbbf24; --green: #4ade80; --soft: #1b222c;
     --c-photo: #2dd4bf; --c-video: #a78bfa; --c-satellite: #60a5fa; --c-code: #fbbf24; --c-text: #4ade80; --c-country: #f472b6;
-    --blood: #e5484d; --tile: transparent; --shadow: 0 14px 40px rgba(0, 0, 0, .45); }
+    --blood: #e5484d; --gold: #d6ab52; --shadow: 0 14px 40px rgba(0, 0, 0, .45); }
 }
 .g-photo { --g: var(--c-photo); } .g-video { --g: var(--c-video); } .g-satellite { --g: var(--c-satellite); }
 .g-code { --g: var(--c-code); } .g-text { --g: var(--c-text); } .g-country { --g: var(--c-country); }
@@ -38,9 +38,11 @@ input[type=text], select, textarea { font: inherit; color: var(--ink); backgroun
 
 /* ---- top bar */
 .top { height: var(--top); display: flex; align-items: center; gap: 16px; padding: 0 18px; background: var(--panel); border-bottom: 1px solid var(--line); position: relative; z-index: 20; }
+.top::after { content: ""; position: absolute; left: 0; right: 0; bottom: -5px; height: 8px; background: url(assets/braid.svg) repeat-x left center / auto 8px; opacity: .9; filter: brightness(.68) saturate(1.3); pointer-events: none; }
+@media (prefers-color-scheme: dark) { .top::after { opacity: .55; filter: none; } }
 .menu { display: none; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); flex: 0 0 auto; }
-.mark { display: block; border-radius: 9px; }
+.mark { display: block; border-radius: 50%; }
 .brand-name { font-family: var(--display); font-size: 1.5rem; letter-spacing: .01em; line-height: 1; }
 .brand-by { color: var(--muted); font-size: .78rem; padding-top: 5px; }
 .search { position: relative; flex: 1 1 auto; max-width: 640px; margin: 0 auto; }
@@ -87,9 +89,17 @@ main { overflow: auto; min-width: 0; outline: none; }
 .facts li { display: flex; align-items: center; gap: 6px; }
 .facts .ic { width: 16px; height: 16px; color: var(--accent); stroke-width: 2.4; }
 .hero-art svg { display: block; width: 100%; height: auto; }
-.ring { fill: none; stroke: var(--accent); stroke-opacity: .2; stroke-width: 1; }
-.ring:first-child { stroke-dasharray: 2 7; stroke-opacity: .4; }
-.h-tile { fill: var(--tile); } .h-coat { fill: #e9eef3; } .h-ear { fill: #aeb8c2; } .h-blood { fill: var(--blood); } .h-tooth { fill: #fff; } .h-dark { fill: #0d1117; }
+/* the hound's roundel: a dark disc, a plaited ring in gold, the hound inside. Dark in both themes, like the icon. */
+#medal { --knot-bg: #0d1117; --gold: #d6ab52; filter: drop-shadow(0 10px 26px rgba(0, 0, 0, .28)); }
+.m-disc { fill: #0d1117; } .m-rim { fill: none; stroke: var(--gold); stroke-width: 1.2; stroke-opacity: .85; }
+.k-gap { fill: none; stroke: var(--knot-bg, var(--bg)); stroke-width: 7.4; }
+.k-line { fill: none; stroke: var(--gold); stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
+.knot-rule { display: flex; align-items: center; gap: 14px; margin-top: 52px; --knot-bg: var(--bg); }
+.knot-rule span { flex: 1 1 auto; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 70%, transparent)); }
+.knot-rule span:last-child { transform: scaleX(-1); }
+.knot-rule svg { width: 62px; height: 62px; flex: 0 0 auto; }
+.knot-rule .k-gap { stroke-width: 6.4; } .knot-rule .k-line { stroke-width: 2.3; }
+.h-coat { fill: #e9eef3; } .h-ear { fill: #aeb8c2; } .h-blood { fill: var(--blood); } .h-tooth { fill: #fff; } .h-dark { fill: #0d1117; }
 .h-line { fill: none; stroke: #0d1117; stroke-width: 1.1; stroke-linecap: round; }
 .h-drop { transform-box: fill-box; transform-origin: 50% 0; animation: drip 5.5s ease-in infinite; }
 @keyframes drip { 0% { transform: translateY(-7px) scale(.2); opacity: 0; } 22%, 46% { transform: translateY(-7px) scale(1); opacity: 1; } 82% { transform: translateY(16px) scale(1); opacity: 1; } 100% { transform: translateY(22px) scale(1); opacity: 0; } }
@@ -131,9 +141,9 @@ a.card:hover { transform: translateY(-2px); border-color: var(--g, var(--accent)
 .card.plain { padding: 14px 16px; gap: 5px; }
 .card.plain .c-title { font-size: 1rem; }
 .c-run { font: .76rem var(--mono); background: var(--bg); border-radius: 6px; padding: 5px 8px; overflow-wrap: anywhere; color: var(--muted); margin-top: 6px; }
-.legend { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 26px; display: flex; gap: 22px; align-items: flex-start; }
-.legend img { flex: 0 0 auto; border-radius: 22px; }
-.legend h2 { font: 400 1.5rem/1.2 var(--display); margin-bottom: 8px; }
+.legend { margin-top: 18px; display: flex; gap: 22px; align-items: flex-start; }
+.legend img { flex: 0 0 auto; border-radius: 50%; }
+.legend h2 { font: 400 1.55rem/1.2 var(--display); margin-bottom: 8px; color: var(--gold); }
 .legend p { color: var(--muted); margin-bottom: 10px; max-width: 720px; }
 footer { margin-top: 22px; color: var(--muted); font-size: .86rem; }
 footer p { margin-bottom: 6px; }
