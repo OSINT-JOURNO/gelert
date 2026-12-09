@@ -1,3 +1,5 @@
+<img src="assets/icon.svg" width="96" align="right" alt="The Gelert mark: a hound's head in profile, with blood on its muzzle">
+
 # Gelert
 
 **Check before you conclude.** One page with OSINT JOURNO's free verification tools: photos, videos, satellite images, ship and aircraft codes, network indicators and AI-written text. The tools run in your browser, your files stay on your computer, and every result is a lead for you to confirm.
