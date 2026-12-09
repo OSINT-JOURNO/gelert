@@ -1,11 +1,11 @@
 /* Shared look for the tools that live inside the Gelert repository (pivot, vessel-list). Same as the other tools. */
 :root {
-  --bg: #f6f7f9; --panel: #ffffff; --ink: #1c2024; --muted: #5b6470; --line: #dde1e6; --accent: #0f766e;
-  --red: #b4232c; --amber: #a35f00; --green: #1f7a4d; --blue: #2f6f8f; --grey: #5b6470;
+  --bg: #f5faf6; --panel: #ffffff; --ink: #12241a; --muted: #52665a; --line: #d6e4da; --accent: #0c7a4d;
+  --red: #b4232c; --amber: #a35f00; --green: #1f7a4d; --blue: #1668b0; --grey: #52665a;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #0d1117; --panel: #151b23; --ink: #e6edf3; --muted: #9aa5b1; --line: #2a323c; --accent: #2dd4bf;
-    --red: #f87171; --amber: #fbbf24; --green: #4ade80; --blue: #7cc4e8; --grey: #9aa5b1; }
+  :root { --bg: #07130e; --panel: #0c1c15; --ink: #f4f8f5; --muted: #9db3a6; --line: #1e3a2c; --accent: #57e39f;
+    --red: #f87171; --amber: #fbbf24; --green: #4ade80; --blue: #7ccbf2; --grey: #9db3a6; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -28,7 +28,7 @@ button { font: inherit; font-size: .9rem; padding: 6px 12px; border-radius: 6px;
 button:hover { border-color: var(--accent); }
 button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; padding: 9px 18px; }
-@media (prefers-color-scheme: dark) { .primary { color: #0d1117; } }
+@media (prefers-color-scheme: dark) { .primary { color: #052012; } }
 .ex { font: .85rem ui-monospace, "SFMono-Regular", Menlo, monospace; padding: 3px 8px; margin: 2px 2px; }
 .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; }
 .card { background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--blue); border-radius: 10px; padding: 14px 18px; margin: 0 0 14px; overflow-wrap: anywhere; }

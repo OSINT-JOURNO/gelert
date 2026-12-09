@@ -75,7 +75,11 @@
     strand(g, P, true);
     for (const mid of [16, 136, 256]) { const seg = []; for (let i = mid - 9; i <= mid + 9; i++) seg.push(P[((i % N) + N) % N]); strand(g, seg, false); }
   }
-  braidRing($("braid"), 120, 120, 101.2, 8, 18); trinityKnot($("knot"), 32, 34, 9.4);
+  function motes(svg, n) {                                           // a few points of light behind the headline, placed the same way every time
+    let seed = 20261209; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < n; i++) { const c = document.createElementNS(SVGNS, "circle"); c.setAttribute("cx", (rnd() * 1000).toFixed(1)); c.setAttribute("cy", (rnd() * 380).toFixed(1)); c.setAttribute("r", (0.7 + rnd() * 1.9).toFixed(2)); c.setAttribute("class", `mote m${i % 4}`); svg.append(c); }
+  }
+  braidRing($("braid"), 120, 120, 101.2, 8, 18); trinityKnot($("knot"), 32, 34, 9.4); motes($("motes"), 30);
 
   // ---------------------------------------------------------------- home and the side list
   function renderHome() {
@@ -184,6 +188,7 @@
   function onFrameLoad(tool, fr) {
     const doc = fr.contentDocument; if (!doc || !doc.body || fr.contentWindow.location.href === "about:blank") return;
     fr.dataset.loaded = "1";   // only now has the tool's own script run, so only now can it be handed anything
+    themeFrame(tool, doc);
     // the toolbar above the frame already says whose tool this is, so the page's own eyebrow line is dropped
     for (const n of doc.querySelectorAll(".eyebrow")) n.style.setProperty("display", "none", "important");
     const m = doc.querySelector("main"); if (m) m.style.setProperty("padding-top", "18px");
@@ -203,6 +208,16 @@
     doc.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); focusSearch(); } });
     runTodo(tool);
   }
+  // Inside the dashboard a tool wears the dashboard's colours. Its own stylesheet is untouched: these are set on the
+  // page's root element and go away with the frame. A tool that only has a dark design is left alone in the light theme.
+  const dark = matchMedia("(prefers-color-scheme: dark)");
+  const THEME = ["--bg", "--panel", "--ink", "--muted", "--line", "--accent"];
+  function themeFrame(tool, doc) {
+    const root = doc.documentElement, mine = getComputedStyle(document.documentElement), on = !(tool.darkOnly && !dark.matches);
+    for (const v of THEME) { if (on) root.style.setProperty(v, mine.getPropertyValue(v).trim()); else root.style.removeProperty(v); }
+    if (tool.darkOnly) { if (on) { root.style.setProperty("--teal", mine.getPropertyValue("--accent").trim()); doc.body.style.setProperty("background", mine.getPropertyValue("--bg").trim()); } else { root.style.removeProperty("--teal"); doc.body.style.removeProperty("background"); } }
+  }
+  dark.addEventListener("change", () => { for (const [id, fr] of state.frames) if (fr.dataset.loaded && fr.contentDocument) themeFrame(state.byId.get(id), fr.contentDocument); });
   function fillFields(tool, values) {
     const fr = state.frames.get(tool.id), doc = fr && fr.contentDocument; if (!doc) return;
     for (const [k, sel] of Object.entries(tool.input.fields)) {

@@ -1,5 +1,5 @@
 {
-  "site": "https://osint-journo.github.io/gelert/",
+  "site": "https://gelert.osintjourno.com/",
   "groups": [
     {"id": "photo", "title": "Photo"},
     {"id": "video", "title": "Video"},
@@ -183,6 +183,7 @@
     },
     {
       "id": "osint-globe",
+      "darkOnly": true,
       "name": "OSINT Globe",
       "title": "Country sources",
       "icon": "globe",
