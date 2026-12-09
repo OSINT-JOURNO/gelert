@@ -1,0 +1,148 @@
+// Run: node tests/core.test.js
+const assert = require("node:assert/strict");
+const fs = require("node:fs"), path = require("node:path");
+const G = require("../core.js");
+const root = path.join(__dirname, "..");
+const reg = JSON.parse(fs.readFileSync(path.join(root, "tools.json"), "utf8"));
+const vessels = JSON.parse(fs.readFileSync(path.join(root, "data/vessels.json"), "utf8")).vessels;
+const countries = JSON.parse(fs.readFileSync(path.join(root, "data/countries.json"), "utf8")).countries;
+const ctx = { tools: reg.tools, vessels, countries };
+let n = 0; const fail = (name, e) => { console.error("FAIL " + name + "\n  " + e.message); process.exitCode = 1; };
+const test = (name, fn) => { try { const r = fn(); if (r && r.then) r.then(() => n++, (e) => fail(name, e)); else n++; } catch (e) { fail(name, e); } };
+const one = (s) => { const r = G.parseIndicator(s); assert.equal(r.length, 1, `${s}: ${r.map((x) => x.type)}`); return r[0]; };
+const types = (s) => G.parseIndicator(s).map((r) => r.type);
+
+test("refang reads defanged forms", () => {
+  assert.equal(G.refang("hxxps://example[.]com/a"), "https://example.com/a");
+  assert.equal(G.refang("hxxp[://]evil(.)example[dot]org"), "http://evil.example.org");
+  assert.equal(G.refang("192.0.2[.]1"), "192.0.2.1");
+  assert.equal(G.refang("user[at]example[.]com"), "user@example.com");
+  assert.equal(G.refang("  8.8.8.8 "), "8.8.8.8");
+});
+test("what came along with a copy is dropped", () => {
+  assert.equal(G.refang("<https://example.com/a>"), "https://example.com/a"); assert.equal(G.refang("“8.8.8.8”,"), "8.8.8.8"); assert.equal(G.refang("example.com."), "example.com");
+  assert.equal(G.refang("(see example.com)"), "see example.com"); assert.equal(G.refang("https://en.wikipedia.org/wiki/Gelert_(dog)"), "https://en.wikipedia.org/wiki/Gelert_(dog)");
+  assert.equal(G.refang("2001:db8::"), "2001:db8::"); assert.equal(G.refang("48.8584, 2.2945"), "48.8584, 2.2945"); assert.equal(G.refang("CVE-2021-44228;"), "CVE-2021-44228");
+  assert.deepEqual(types("8.8.8.8,"), ["ipv4"]); assert.deepEqual(types("<example.com>"), ["domain"]);
+});
+test("a link without its scheme", () => {
+  const r = one("example.com/login?next=/home"); assert.equal(r.type, "url"); assert.equal(r.host, "example.com"); assert.equal(r.facts[0].value, "not given (read as http)");
+  assert.equal(one("login.example[.]com:8443/a").host, "login.example.com"); assert.equal(one("192.0.2.7/admin").hostIsIp, true);
+  assert.deepEqual(types("10.0.0.0/8"), ["ipv4"]); assert.deepEqual(types("example.com"), ["domain"]); assert.deepEqual(types("and/or"), []); assert.deepEqual(types("1/2"), []);
+});
+test("defang", () => {
+  assert.equal(G.defang("ipv4", "8.8.8.8"), "8[.]8[.]8[.]8");
+  assert.equal(G.defang("url", "https://a.example.com/x.html?y=1.2"), "hxxps://a[.]example[.]com/x.html?y=1.2");
+  assert.equal(G.defang("email", "a.b@ex.org"), "a.b[@]ex[.]org");
+});
+test("IPv4 scopes", () => {
+  const sc = (s) => G.scopeIPv4(G.parseIPv4(s).octets).scope;
+  assert.equal(sc("8.8.8.8"), "public"); assert.equal(sc("10.1.2.3"), "private"); assert.equal(sc("172.16.0.1"), "private"); assert.equal(sc("172.31.255.255"), "private");
+  assert.equal(sc("172.32.0.1"), "public"); assert.equal(sc("192.168.1.10"), "private"); assert.equal(sc("127.0.0.1"), "loopback"); assert.equal(sc("169.254.1.1"), "link-local");
+  assert.equal(sc("100.64.0.1"), "shared"); assert.equal(sc("100.128.0.1"), "public"); assert.equal(sc("192.0.2.5"), "documentation"); assert.equal(sc("198.51.100.7"), "documentation");
+  assert.equal(sc("203.0.113.9"), "documentation"); assert.equal(sc("224.0.0.1"), "multicast"); assert.equal(sc("240.0.0.1"), "reserved"); assert.equal(sc("255.255.255.255"), "broadcast");
+  assert.equal(sc("198.18.0.1"), "benchmarking"); assert.equal(sc("198.20.0.1"), "public"); assert.equal(sc("0.1.2.3"), "this-network"); assert.equal(sc("1.1.1.1"), "public");
+});
+test("IPv4 parsing", () => {
+  assert.equal(G.parseIPv4("256.1.1.1"), null); assert.equal(G.parseIPv4("1.2.3"), null); assert.equal(G.parseIPv4("01.2.3.4"), null);
+  assert.deepEqual([G.parseIPv4("1.2.3.4:8080").port, G.parseIPv4("10.0.0.0/8").prefix], [8080, 8]);
+  assert.equal(G.parseIPv4("1.2.3.4:70000"), null); assert.equal(G.parseIPv4("1.2.3.4/33"), null);
+  const r = one("192.168.1.10"); assert.equal(r.public, false); assert.equal(r.pivots.length, 0);
+  assert.ok(one("8.8.8.8").pivots.length >= 5);
+});
+test("IPv6", () => {
+  assert.equal(G.parseIPv6("2001:0DB8:0000:0000:0000:0000:0000:0001").address, "2001:db8::1");
+  assert.equal(G.parseIPv6("::1").address, "::1"); assert.equal(G.parseIPv6("::").address, "::");
+  assert.equal(G.parseIPv6("[2001:db8::1]:443").port, 443); assert.equal(G.parseIPv6("fe80::1%eth0").address, "fe80::1");
+  assert.equal(G.parseIPv6("1:2:3:4:5:6:7:8:9"), null); assert.equal(G.parseIPv6("1::2::3"), null); assert.equal(G.parseIPv6("12345::1"), null); assert.equal(G.parseIPv6("hello"), null);
+  const sc = (s) => G.scopeIPv6(G.parseIPv6(s).groups);
+  assert.equal(sc("::1").scope, "loopback"); assert.equal(sc("fe80::1").scope, "link-local"); assert.equal(sc("fd12:3456::1").scope, "private"); assert.equal(sc("2001:db8::1").scope, "documentation");
+  assert.equal(sc("ff02::1").scope, "multicast"); assert.equal(sc("2606:4700:4700::1111").scope, "public"); assert.equal(sc("::ffff:192.0.2.1").v4, "192.0.2.1"); assert.equal(sc("64:ff9b::808:808").v4, "8.8.8.8");
+  assert.equal(one("2606:4700:4700::1111").type, "ipv6");
+});
+test("URL", () => {
+  const r = G.parseIndicator("hxxps://login.example[.]com:8443/a/b?user=1&next=2#top").find((x) => x.type === "url");
+  assert.equal(r.host, "login.example.com"); assert.ok(r.wasDefanged); assert.ok(r.defanged.startsWith("hxxps://login[.]example[.]com:8443/a/b"));
+  assert.ok(r.facts.some((f) => f.label === "Query parameters" && f.value === "user, next"));
+  const trick = G.parseIndicator("https://paypal.com@evil.example/x").find((x) => x.type === "url");
+  assert.equal(trick.host, "evil.example"); assert.match(trick.cautions[0], /real destination is evil\.example/);
+  assert.ok(G.parseIndicator("http://192.0.2.7/a").find((x) => x.type === "url").hostIsIp);
+  const maps = G.parseIndicator("https://www.google.com/maps/@48.8584,2.2945,17z");
+  assert.deepEqual(maps.map((x) => x.type), ["url", "coords"]); assert.equal(maps[1].lat, 48.8584);
+});
+test("domain, email, hash, CVE, ATT&CK, ASN", () => {
+  assert.equal(one("Example.COM").value, "example.com"); assert.deepEqual(types("example[.]co[.]uk"), ["domain"]);
+  assert.match(one("invoice.pdf").cautions[0], /file ending/); assert.match(one("xn--pple-43d.com").cautions[0], /punycode/);
+  assert.deepEqual(types("B-18901"), []); assert.deepEqual(types("N628TS"), []); assert.deepEqual(types("413212230"), []); assert.deepEqual(types("hello world"), []);
+  const em = one("someone@example.org"); assert.equal(em.type, "email"); assert.equal(em.pivots.length, 0); assert.equal(em.domain, "example.org");
+  assert.equal(one("d41d8cd98f00b204e9800998ecf8427e").algo, "MD5"); assert.equal(one("da39a3ee5e6b4b0d3255bfef95601890afd80709").algo, "SHA-1");
+  assert.equal(one("E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855").value, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+  assert.deepEqual(types("780A1B"), []); assert.deepEqual(types("abcdef0123"), []);
+  assert.equal(one("cve-2021-44228").value, "CVE-2021-44228"); assert.ok(one("CVE-2021-44228").pivots.some((p) => p.url === "https://nvd.nist.gov/vuln/detail/CVE-2021-44228"));
+  assert.equal(one("t1566.001").pivots[0].url, "https://attack.mitre.org/techniques/T1566/001/"); assert.equal(one("TA0001").kind, "Tactic"); assert.equal(one("G0016").pivots[0].url, "https://attack.mitre.org/groups/G0016/");
+  assert.equal(one("as15169").value, "AS15169"); assert.equal(one("AS64512").public, false); assert.equal(one("AS65551").public, false); assert.deepEqual(types("AS99999999999"), []);
+});
+test("coordinates", () => {
+  const c = (s) => { const r = G.parseCoords(s); return r && [Number(r.lat.toFixed(4)), Number(r.lon.toFixed(4))]; };
+  assert.deepEqual(c("48.8584, 2.2945"), [48.8584, 2.2945]); assert.deepEqual(c("48.8584 2.2945"), [48.8584, 2.2945]); assert.deepEqual(c("-33.8568,151.2153"), [-33.8568, 151.2153]);
+  assert.deepEqual(c("33.8568S 151.2153E"), [-33.8568, 151.2153]); assert.deepEqual(c("N28.6139 E77.2090"), [28.6139, 77.209]); assert.deepEqual(c("40.6892° N, 74.0445° W"), [40.6892, -74.0445]);
+  assert.deepEqual(c("28°36'50\"N 77°12'32\"E"), [28.6139, 77.2089]); assert.deepEqual(c("28°36′50″N, 77°12′32″E"), [28.6139, 77.2089]);
+  assert.equal(c("91.5, 10.2"), null); assert.equal(c("12 34"), null); assert.equal(c("2024-05-01"), null); assert.equal(c("8.8.8.8"), null); assert.equal(c("hello"), null);
+  assert.equal(G.toDMS(28.6139, "N", "S"), "28°36′50″N"); assert.equal(G.toDMS(-0.5, "N", "S"), "0°30′00″S");
+  const r = one("48.8584, 2.2945"); assert.equal(r.type, "coords"); assert.ok(r.pivots.some((p) => p.url.includes("openstreetmap.org/?mlat=48.8584&mlon=2.2945")));
+});
+test("every lookup link is https and carries the value", () => {
+  for (const s of ["8.8.8.8", "2606:4700:4700::1111", "example.com", "https://example.com/a?b=c", "d41d8cd98f00b204e9800998ecf8427e", "CVE-2021-44228", "T1566", "AS15169", "48.8584, 2.2945"])
+    for (const r of G.parseIndicator(s)) for (const p of r.pivots) { assert.ok(p.url.startsWith("https://"), p.url); assert.ok(p.name && p.shows); new URL(p.url); }
+});
+test("ship and aircraft codes", () => {
+  for (const s of ["413212230", "9861342", "IMO 9861342", "780A1B", "N628TS", "B-18901", "VP-BKA"]) assert.equal(G.craftLikeness(s), 2, s);
+  for (const s of ["7700", "BQPY", "T1566"]) assert.equal(G.craftLikeness(s), 1, s);
+  for (const s of ["hello", "china", "8.8.8.8", "example.com", ""]) assert.equal(G.craftLikeness(s), 0, s);
+});
+test("search box suggestions", () => {
+  const top = (s) => { const r = G.classify(s, ctx); return r.length ? r[0] : null; }, tools = (s) => G.classify(s, ctx).map((x) => x.tool);
+  assert.equal(top("413212230").tool, "vessels"); assert.match(top("413212230").label, /Da Yang Hao/); assert.ok(tools("413212230").includes("id-decoder"));
+  assert.equal(top("412000000").tool, "id-decoder"); assert.equal(top("780A1B").tool, "id-decoder"); assert.equal(top("B-18901").tool, "id-decoder");
+  assert.equal(top("8.8.8.8").tool, "pivot"); assert.equal(top("hxxp://example[.]com").tool, "pivot"); assert.equal(top("CVE-2021-44228").tool, "pivot"); assert.deepEqual(tools("CVE-2021-44228"), ["pivot"]);
+  assert.deepEqual(tools("T1566").slice(0, 2), ["pivot", "id-decoder"]);
+  assert.deepEqual(tools("48.8584, 2.2945"), ["pivot", "photo-time-check"]); assert.deepEqual(G.classify("48.8584, 2.2945", ctx)[1].param.coords, { lat: 48.8584, lon: 2.2945 });
+  assert.equal(top("India").tool, "osint-globe"); assert.equal(top("India").param.iso, "IN"); assert.equal(top("japan").param.iso, "JP"); assert.equal(top("Kenya").param.iso, "KE"); assert.match(top("Kenya").detail, /no list yet/);
+  assert.equal(top("da yang").tool, "vessels"); assert.equal(top("大洋号").tool, "vessels");
+  assert.equal(top("ship").tool, "ship-spotter"); assert.equal(top("aitrace").tool, "aitrace"); assert.equal(top("deepfake"), null); assert.equal(top("shadow").tool, "photo-time-check");
+  assert.equal(top("ground").tool, "groundline"); assert.deepEqual(G.classify("", ctx), []); assert.deepEqual(G.classify("zzzzqqq", ctx), []);
+  for (const s of ["413212230", "India", "8.8.8.8", "ship"]) for (const x of G.classify(s, ctx)) assert.ok(reg.tools.some((t) => t.id === x.tool));
+});
+test("files", () => {
+  assert.equal(G.fileKind("a.JPG", ""), "image"); assert.equal(G.fileKind("clip.mov", ""), "video"); assert.equal(G.fileKind("x", "video/mp4"), "video"); assert.equal(G.fileKind("r.pdf", "application/pdf"), "doc");
+  assert.equal(G.fileKind("a.zip", "application/zip"), "other");
+  assert.deepEqual(G.toolsFor("image", reg.tools).map((t) => t.id), ["aitrace", "photo-time-check", "aircraft-shortlist", "ship-spotter"]);
+  assert.deepEqual(G.toolsFor("video", reg.tools).map((t) => t.id), ["video-keyframes", "aitrace"]); assert.deepEqual(G.toolsFor("doc", reg.tools).map((t) => t.id), ["groundline"]);
+  assert.equal(G.fmtBytes(512), "512 bytes"); assert.equal(G.fmtBytes(1536), "1.5 KB"); assert.equal(G.fmtBytes(5 * 1024 * 1024), "5.0 MB");
+});
+test("registry is complete and every tool page exists", () => {
+  const groups = new Set(reg.groups.map((g) => g.id)), lock = JSON.parse(fs.readFileSync(path.join(root, "tools.lock.json"), "utf8"));
+  for (const t of reg.tools) {
+    for (const k of ["id", "name", "group", "question", "does", "limit", "accepts", "input", "capture", "code"]) assert.ok(t[k], `${t.id}: ${k}`);
+    assert.ok(groups.has(t.group), t.id); assert.ok(t.question.endsWith("?"), t.id); assert.ok(t.capture.text.length && t.capture.started, t.id);
+    assert.ok(fs.existsSync(path.join(root, "tools", t.id, "index.html")), `${t.id}: page missing, run sync_tools.py`);
+    assert.ok(t.native || lock[t.id], `${t.id}: not in tools.lock.json`);
+  }
+  assert.equal(new Set(reg.tools.map((t) => t.id)).size, reg.tools.length);
+});
+test("a case round-trips and a hostile import is defused", () => {
+  const c = { id: "c1", title: "Port <b>visit</b>", created: "2026-12-09T10:00:00.000Z" };
+  const e = G.cleanEntry({ id: "e1", at: "2026-12-09T10:01:02.000Z", tool: { id: "aitrace", name: "aitrace", version: "aitrace abc", question: "Q?" }, input: { kind: "file", name: "<img src=x onerror=alert(1)>.jpg", size: 2048, type: "image/jpeg", sha256: "a".repeat(64) },
+    text: "<script>alert(1)</script>\nline two", images: ["data:image/jpeg;base64,AAAA", "javascript:alert(1)", "data:text/html;base64,AAAA", "data:image/svg+xml;base64,AAAA"], note: "my <i>note</i>", limit: "L" });
+  assert.equal(e.images.length, 1);
+  const back = G.cleanCase(JSON.parse(G.caseJSON(c, [e]))); assert.equal(back.entries.length, 1); assert.equal(back.entries[0].text, e.text); assert.equal(back.case.title, c.title);
+  const html = G.reportHTML(c, [e]); assert.ok(!html.includes("<script>alert")); assert.ok(!html.includes("<img src=x")); assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;")); assert.ok(html.includes("Port &lt;b&gt;visit&lt;/b&gt;"));
+  assert.ok(html.includes("a".repeat(64))); assert.ok(html.includes("Method note"));
+  const md = G.reportMarkdown(c, [e]); assert.ok(md.includes("`" + "a".repeat(64) + "`")); assert.ok(md.includes("> line two")); assert.ok(md.includes("**Limit:** L"));
+  assert.throws(() => G.cleanCase({ format: "other" })); assert.throws(() => G.cleanCase(null));
+  const bad = G.cleanCase({ format: "gelert-case", case: { title: 5 }, entries: [{ tool: "x", input: { kind: "weird", sha256: "zz" }, images: "no", text: { a: 1 } }] });
+  assert.equal(bad.entries[0].input.kind, "none"); assert.equal(bad.entries[0].input.sha256, ""); assert.deepEqual(bad.entries[0].images, []);
+  assert.equal(G.cleanCase({ format: "gelert-case", case: {}, entries: Array(900).fill({}) }).entries.length, 500);
+});
+test("sha256", async () => { assert.equal(await G.sha256Hex(new Uint8Array([]).buffer), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"); });
+process.on("exit", () => console.log(process.exitCode ? "some tests failed" : `${n} tests passed`));
