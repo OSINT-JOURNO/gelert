@@ -26,7 +26,7 @@ const HELPERS = `window.T = {
   entries: () => [...document.querySelectorAll("#entries .entry")].map((e) => ({ tool: e.querySelector(".e-tool").textContent, input: (e.querySelector(".e-input") || {}).textContent || "", title: (e.querySelector(".e-input") || { title: "" }).title, text: (e.querySelector(".e-text") || {}).textContent || "", imgs: e.querySelectorAll(".e-imgs img").length })),
   pickFile: async (url, name, type) => { const b = await (await fetch(url)).blob(), f = new File([b], name, { type }), dt = new DataTransfer(); dt.items.add(f); const i = document.getElementById("file"); i.files = dt.files; i.dispatchEvent(new Event("change", { bubbles: true })); },
   count: () => Number(document.getElementById("caseCount").textContent), toast: () => document.getElementById("toast").hidden ? "" : document.getElementById("toast").textContent,
-  save: async () => { const n = T.count(); document.getElementById("save").click(); for (let i = 0; i < 100 && T.count() === n && !/Nothing|Couldn/.test(T.toast()); i++) await new Promise((r) => setTimeout(r, 100)); return T.count() - n; },
+  save: async () => { const n = T.count(); document.getElementById("toast").hidden = true; document.getElementById("save").click(); for (let i = 0; i < 100 && T.count() === n && !/Nothing|Couldn/.test(T.toast()); i++) await new Promise((r) => setTimeout(r, 100)); return T.count() - n; },
   blobs: [], hook: () => { const o = URL.createObjectURL; URL.createObjectURL = (b) => { T.blobs.push(b); return o.call(URL, b); }; },
 };`;
 const goto = async (hash) => { await ev(`location.hash = ${JSON.stringify(hash)}`); await sleep(150); };
