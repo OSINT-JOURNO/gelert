@@ -171,7 +171,17 @@
   {
    "iso": "CN",
    "name": "China",
-   "sources": 170
+   "sources": 170,
+   "checked": "2026-11-19",
+   "repo": "https://github.com/Ghongha007/china-osint",
+   "topics": [
+    "Companies and money",
+    "Sanctions, export controls and entity lists",
+    "Courts and law",
+    "Government, Party and officials",
+    "Tenders and state procurement",
+    "Patents, papers and research"
+   ]
   },
   {
    "iso": "X-IOA",
@@ -392,7 +402,17 @@
   {
    "iso": "IN",
    "name": "India",
-   "sources": 179
+   "sources": 179,
+   "checked": "2026-11-16",
+   "repo": "https://github.com/Ghongha007/india-osint",
+   "topics": [
+    "Companies and money",
+    "Courts and law",
+    "Parliament and government",
+    "Tenders and spending",
+    "Land, property and environment",
+    "Maps, satellite and geodata"
+   ]
   },
   {
    "iso": "ID",
@@ -401,7 +421,17 @@
   {
    "iso": "IR",
    "name": "Iran",
-   "sources": 174
+   "sources": 174,
+   "checked": "2026-11-29",
+   "repo": "https://github.com/Ghongha007/iran-osint",
+   "topics": [
+    "Companies and money",
+    "Sanctions and export controls",
+    "Oil, shipping and trade",
+    "Courts and law",
+    "Government, parliament and officials",
+    "Tenders and procurement"
+   ]
   },
   {
    "iso": "IQ",
@@ -430,7 +460,17 @@
   {
    "iso": "JP",
    "name": "Japan",
-   "sources": 179
+   "sources": 179,
+   "checked": "2026-11-30",
+   "repo": "https://github.com/Ghongha007/japan-osint",
+   "topics": [
+    "Companies and money",
+    "Sanctions, export controls and economic security",
+    "Courts, law and information disclosure",
+    "Diet, government and officials",
+    "Political funds and elections",
+    "Procurement, budgets and aid"
+   ]
   },
   {
    "iso": "JE",
@@ -619,7 +659,17 @@
   {
    "iso": "KP",
    "name": "North Korea",
-   "sources": 173
+   "sources": 173,
+   "checked": "2026-11-29",
+   "repo": "https://github.com/Ghongha007/north-korea-osint",
+   "topics": [
+    "State media and its monitors",
+    "Leadership, government and law",
+    "UN sanctions and their monitors",
+    "National sanctions and enforcement",
+    "Ships, trade and money",
+    "Cyber operations and crypto theft"
+   ]
   },
   {
    "iso": "MK",
@@ -640,7 +690,17 @@
   {
    "iso": "PK",
    "name": "Pakistan",
-   "sources": 179
+   "sources": 179,
+   "checked": "2026-11-30",
+   "repo": "https://github.com/Ghongha007/pakistan-osint",
+   "topics": [
+    "Companies, markets and tax",
+    "Sanctions, terrorist designations and FATF",
+    "Courts and law",
+    "Parliament, government and officials",
+    "Elections and political money",
+    "Procurement, budgets and aid"
+   ]
   },
   {
    "iso": "PW",
@@ -701,7 +761,17 @@
   {
    "iso": "RU",
    "name": "Russia",
-   "sources": 167
+   "sources": 167,
+   "checked": "2026-11-19",
+   "repo": "https://github.com/Ghongha007/russia-osint",
+   "topics": [
+    "Companies and money",
+    "Sanctions and export controls",
+    "Courts and law",
+    "Government, parliament and officials",
+    "Tenders and state spending",
+    "Land, property and environment"
+   ]
   },
   {
    "iso": "RW",
@@ -894,7 +964,17 @@
   {
    "iso": "UA",
    "name": "Ukraine",
-   "sources": 170
+   "sources": 170,
+   "checked": "2026-11-23",
+   "repo": "https://github.com/Ghongha007/ukraine-osint",
+   "topics": [
+    "Companies, ownership and money",
+    "Public procurement and spending",
+    "Courts, law and legislation",
+    "Parliament, government and officials",
+    "Sanctions and Russia-linked entities",
+    "War damage, strikes and casualties"
+   ]
   },
   {
    "iso": "AE",
@@ -903,12 +983,32 @@
   {
    "iso": "GB",
    "name": "United Kingdom",
-   "sources": 186
+   "sources": 186,
+   "checked": "2026-11-23",
+   "repo": "https://github.com/Ghongha007/uk-osint",
+   "topics": [
+    "Companies, charities and money",
+    "Political donations, lobbying and influence",
+    "Public spending, contracts and grants",
+    "Courts, tribunals and law",
+    "Parliament, government and officials",
+    "Sanctions and export controls"
+   ]
   },
   {
    "iso": "US",
    "name": "United States",
-   "sources": 180
+   "sources": 180,
+   "checked": "2026-11-22",
+   "repo": "https://github.com/Ghongha007/usa-osint",
+   "topics": [
+    "Companies, nonprofits and money",
+    "Campaign finance, lobbying and foreign influence",
+    "Federal spending, contracts and grants",
+    "Courts and law",
+    "Congress, agencies and officials",
+    "Sanctions and export controls"
+   ]
   },
   {
    "iso": "UM",

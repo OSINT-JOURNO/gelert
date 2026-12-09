@@ -19,6 +19,25 @@
     return n;
   }
   const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  // line icons, drawn on a 24-unit grid; the stroke comes from the stylesheet
+  const ICONS = {
+    spark: "M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M12 7.6l1.25 3.15L16.4 12l-3.15 1.25L12 16.4l-1.25-3.15L7.6 12l3.15-1.25z",
+    clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.2 2",
+    plane: "M12 2.8c.9 0 1.4 1.3 1.4 2.7v3.6l7.1 4.2v2.1l-7.1-2.2v4l2.1 1.6v1.9L12 19.6l-3.5 1.1v-1.9l2.1-1.6v-4l-7.1 2.2v-2.1l7.1-4.2V5.5c0-1.4.5-2.7 1.4-2.7z",
+    video: "M4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-11A1.5 1.5 0 0 1 4.5 5zM10 9.2v5.6l4.8-2.8z",
+    ship: "M3 14.5h18l-2.2 5.5H5.2zM6.5 14.5V10h11v4.5M9.5 10V6.5h5V10M12 6.5v-3",
+    hash: "M5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4zM9.5 8v8M14.5 8v8M7.5 10.2h9M7.5 13.8h9",
+    anchor: "M12 7.2A2.1 2.1 0 1 0 12 3a2.1 2.1 0 0 0 0 4.2zM12 7.2V21M8.5 11h7M4.5 13.5A7.5 7.5 0 0 0 12 21a7.5 7.5 0 0 0 7.5-7.5",
+    nodes: "M12 14.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4zM5 6.6a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2zM19 6.6a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2zM12 21.4a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2zM6.2 6l4.2 4.4M17.8 6l-4.2 4.4M12 14.2v4",
+    doc: "M7 3h7.5L19 7.5V19.5A1.5 1.5 0 0 1 17.5 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3zM14.5 3v4.5H19M9 14.2l2.1 2.1 3.9-4.4",
+    globe: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.8 2.6 2.8 15.4 0 18M12 3c-2.8 2.6-2.8 15.4 0 18",
+    grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  };
+  function icon(name) {
+    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
+    svg.setAttribute("class", "ic"); svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
+    path.setAttribute("d", ICONS[name] || ICONS.grid); svg.append(path); return svg;
+  }
   let toastTimer = null;
   function toast(text) { const t = $("toast"); t.textContent = text; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3600); }
 
@@ -38,19 +57,30 @@
 
   // ---------------------------------------------------------------- home and the side list
   function renderHome() {
+    const groupTitle = Object.fromEntries(state.groups.map((g) => [g.id, g.title]));
     const nav = $("nav"); nav.textContent = "";
-    nav.append(el("a", { href: "#/", class: "home-link", "data-nav": "home", text: "All tools" }));
-    const groups = $("groups"); groups.textContent = "";
+    nav.append(el("a", { href: "#/", "data-nav": "home" }, icon("grid"), "All tools"));
     for (const g of state.groups) {
       const tools = state.tools.filter((t) => t.group === g.id); if (!tools.length) continue;
-      nav.append(el("h2", { text: g.title }), ...tools.map((t) => el("a", { href: `#/t/${t.id}`, "data-nav": t.id, text: t.name })));
-      groups.append(el("section", { class: "group" }, el("h2", { text: `You have: ${g.title.charAt(0).toLowerCase()}${g.title.slice(1)}` }), el("div", { class: "cards" }, tools.map((t) =>
-        el("a", { class: "card", href: `#/t/${t.id}` }, el("span", { class: "c-q", text: t.question }), el("span", { class: "c-does", text: t.does }),
-          el("span", { class: "c-foot" }, el("span", { class: "c-name", text: t.name }), t.load && el("span", { class: "tag", text: t.load }), t.badge && el("span", { class: "tag", text: t.badge })))))));
+      nav.append(el("h2", { text: g.title }), ...tools.map((t) => el("a", { href: `#/t/${t.id}`, "data-nav": t.id, class: `g-${t.group}`, title: t.question }, icon(t.icon), t.title)));
     }
+    const grid = $("groups"); grid.textContent = "";
+    for (const t of state.tools) grid.append(el("a", { class: `card g-${t.group}`, href: `#/t/${t.id}`, "data-group": t.group },
+      el("span", { class: "c-top" }, el("span", { class: "c-icon" }, icon(t.icon)), el("span", { class: "c-group", text: groupTitle[t.group] })),
+      el("span", { class: "c-title", text: t.title }), el("span", { class: "c-q", text: t.question }),
+      el("span", { class: "c-foot" }, el("span", { class: "c-name", text: t.name }), t.load && el("span", { class: "tag", text: t.load }), t.badge && el("span", { class: "tag", text: t.badge }))));
+    // one button per kind of evidence; pressing it leaves only that kind in the grid
+    const filters = $("filters"); filters.textContent = "";
+    const setFilter = (id) => {
+      for (const b of filters.children) b.setAttribute("aria-pressed", String(b.dataset.group === id));
+      for (const c of grid.children) c.hidden = !!id && c.dataset.group !== id;
+    };
+    filters.append(el("button", { type: "button", "data-group": "", "aria-pressed": "true", onclick: () => setFilter("") }, `All ${state.tools.length}`),
+      ...state.groups.filter((g) => state.tools.some((t) => t.group === g.id)).map((g) => el("button", { type: "button", "data-group": g.id, "aria-pressed": "false", onclick: () => setFilter(g.id) }, g.title)));
+    $("try").append(...["413212230", "8.8.8.8", "CVE-2021-44228", "48.8584, 2.2945", "Japan"].map((x) => el("button", { type: "button", class: "chip", onclick: () => { q.value = x; q.focus(); renderSugg(); } }, x)));
     const else_ = $("elsewhere"); else_.textContent = "";
     for (const g of state.elsewhere || []) else_.append(el("section", { class: "group" }, el("h2", { text: g.title }), el("div", { class: "cards" }, g.items.map((it) =>
-      el("a", { class: "card", href: it.url, target: "_blank", rel: "noopener" }, el("span", { class: "c-q", text: it.name }), el("span", { class: "c-does", text: it.does }), it.run && el("span", { class: "c-run", text: it.run }))))));
+      el("a", { class: "card plain", href: it.url, target: "_blank", rel: "noopener" }, el("span", { class: "c-title", text: it.name }), el("span", { class: "c-q", text: it.does }), it.run && el("span", { class: "c-run", text: it.run }))))));
     $("ver").textContent = `Gelert ${G.VERSION}`;
   }
 
@@ -68,7 +98,7 @@
     box.append(el("p", { class: "p-name", text: f.file.name }),
       el("p", { class: "p-meta" }, `${G.fmtBytes(f.file.size)}${f.file.type ? " · " + f.file.type : ""} · SHA-256 `, el("span", { class: "mono", text: f.sha256 || f.hashNote })),
       tools.length ? el("p", { class: "p-ask", text: "What do you want to know?" }) : el("p", { class: "p-ask", text: "Gelert has no tool for this kind of file yet." }),
-      el("div", { class: "p-qs" }, tools.map((t) => el("button", { type: "button", onclick: () => { state.pendingFile = { tool: t.id, file: f.file }; go(t.id); } }, t.question))),
+      el("div", { class: "p-qs" }, tools.map((t) => el("button", { type: "button", class: `g-${t.group}`, onclick: () => { state.pendingFile = { tool: t.id, file: f.file }; go(t.id); } }, icon(t.icon), t.question))),
       el("button", { type: "button", class: "p-clear", onclick: () => { state.file = null; $("file").value = ""; renderPicked(); updateUseFile(); } }, "Clear this file"));
   }
   $("file").addEventListener("change", (e) => setFile(e.target.files[0]));
@@ -106,8 +136,9 @@
   }
   function showTool(tool, params) {
     state.current = tool.id; $("home").hidden = true; $("toolView").hidden = false; markNav(tool.id);
-    $("tQuestion").textContent = tool.question; $("tLimit").textContent = tool.limit;
-    $("code").href = tool.code; document.title = `${tool.name} · Gelert`;
+    $("tTitle").textContent = tool.title; $("tName").textContent = tool.name === tool.title ? "" : tool.name; $("tLimit").textContent = tool.limit;
+    $("toolbar").className = `toolbar g-${tool.group}`; $("tIcon").replaceChildren(icon(tool.icon));
+    $("code").href = tool.code; document.title = `${tool.title} · Gelert`;
     const url = toolUrl(tool, params); $("alone").href = url;
     for (const [id, f] of state.frames) f.hidden = id !== tool.id;
     let fr = state.frames.get(tool.id);
@@ -310,7 +341,8 @@
     ta.addEventListener("input", () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { e.note = ta.value.slice(0, 20000); Store.putEntry(e); }, 350); });
     const textBox = e.text ? el("div", { class: "e-text", text: e.text }) : null;
     const more = e.text && e.text.length > 320 ? el("button", { type: "button", class: "e-more", "aria-expanded": "false", onclick: () => { const open = textBox.classList.toggle("open"); more.textContent = open ? "Show less" : "Show all"; more.setAttribute("aria-expanded", String(open)); } }, "Show all") : null;
-    return el("li", { class: `entry${isNote ? " is-note" : ""}${fresh ? " fresh" : ""}`, "data-id": e.id },
+    const known = state.byId.get(e.tool.id);
+    return el("li", { class: `entry${isNote ? " is-note" : ""}${fresh ? " fresh" : ""}${known ? ` g-${known.group}` : ""}`, "data-id": e.id },
       el("div", { class: "e-head" }, el("span", { class: "e-tool", text: isNote ? "Note" : e.tool.name }), el("span", { class: "e-when", text: whenText, title: e.at })),
       !isNote && el("p", { class: "e-q", text: e.tool.question }),
       inputText && el("p", { class: "e-input", text: inputText, title: e.input.sha256 ? `SHA-256 ${e.input.sha256}` : null }),
@@ -369,10 +401,10 @@
   function closeSugg() { sugg.hidden = true; q.setAttribute("aria-expanded", "false"); q.removeAttribute("aria-activedescendant"); }
   function renderSugg() {
     const text = q.value.trim(); sugg.textContent = ""; state.sugg = text ? G.classify(text, ctx()) : []; state.sel = 0;
-    if (!text) sugg.append(el("li", { class: "s-none", role: "presentation" }, "Try: ", EXAMPLES.map((x) => el("button", { type: "button", class: "mono e-more", onmousedown: (e) => { e.preventDefault(); q.value = x; renderSugg(); } }, x))));
+    if (!text) sugg.append(el("li", { class: "s-none", role: "presentation" }, "Try: ", EXAMPLES.map((x) => el("button", { type: "button", class: "chip", onmousedown: (e) => { e.preventDefault(); q.value = x; renderSugg(); } }, x))));
     else if (!state.sugg.length) sugg.append(el("li", { class: "s-none", role: "presentation", text: "Nothing matches. Try a tool's name, a country, or paste an identifier." }));
     state.sugg.forEach((s, i) => sugg.append(el("li", { role: "option", id: `sugg-${i}`, "aria-selected": String(i === 0), onmousedown: (e) => { e.preventDefault(); pick(i); } },
-      el("span", { class: "s-label", text: s.label }), el("span", { class: "s-detail", text: s.detail || "" }), el("span", { class: "s-tool", text: state.byId.get(s.tool).name }))));
+      el("span", { class: "s-label", text: s.label }), el("span", { class: "s-detail", text: s.detail || "" }), el("span", { class: `s-tool g-${state.byId.get(s.tool).group}`, text: state.byId.get(s.tool).title }))));
     sugg.hidden = false; q.setAttribute("aria-expanded", "true"); if (state.sugg.length) q.setAttribute("aria-activedescendant", "sugg-0");
   }
   function moveSel(d) {

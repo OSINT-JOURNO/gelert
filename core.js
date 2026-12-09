@@ -343,8 +343,8 @@
       for (const { c, rank } of found) out.push({ tool: "osint-globe", param: { iso: c.iso }, score: (c.sources ? 70 : 44) + rank * 6, label: c.name, detail: c.sources ? `${c.sources} checked public-record sources` : "no list yet: ask for one" });
     }
     if (f.length >= 2) for (const tool of tools) {
-      const name = fold(tool.name), hay = fold(`${tool.name} ${tool.question} ${tool.does} ${(tool.accepts || []).join(" ")}`);
-      const words = f.split(" "), rank = name.startsWith(f) ? 3 : name.includes(f) ? 2 : words.every((w) => hay.includes(w)) ? 1 : 0;
+      const name = fold(tool.name), title = fold(tool.title || ""), hay = fold(`${tool.name} ${tool.title || ""} ${tool.question} ${tool.does} ${(tool.accepts || []).join(" ")}`);
+      const words = f.split(" "), rank = name.startsWith(f) || title.startsWith(f) ? 3 : name.includes(f) || title.includes(f) ? 2 : words.every((w) => hay.includes(w)) ? 1 : 0;
       if (rank) out.push({ tool: tool.id, param: {}, score: [0, 50, 64, 84][rank], label: tool.question, detail: tool.name });   // a tool's own name beats a loose match elsewhere
     }
     const seen = new Set();
@@ -376,7 +376,7 @@
     const inp = e && e.input ? e.input : {};
     return {
       id: str(e.id, 40) || "e" + Math.random().toString(36).slice(2, 10), at: /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(e.at) ? e.at : new Date().toISOString(),
-      tool: { id: str(e.tool && e.tool.id, 40), name: str(e.tool && e.tool.name, 60), version: str(e.tool && e.tool.version, 60), question: str(e.tool && e.tool.question, 200) },
+      tool: { id: str(e.tool && e.tool.id, 40), name: str(e.tool && e.tool.name, 60), version: str(e.tool && e.tool.version, 140), question: str(e.tool && e.tool.question, 200) },
       input: { kind: ["file", "text", "none"].includes(inp.kind) ? inp.kind : "none", name: str(inp.name, 300), size: Number.isFinite(inp.size) ? inp.size : null, type: str(inp.type, 100),
         sha256: /^[0-9a-f]{64}$/.test(inp.sha256 || "") ? inp.sha256 : "", text: str(inp.text, 2048), unhashed: str(inp.unhashed, 200) },
       text: str(e.text, MAX_TEXT), images: (Array.isArray(e.images) ? e.images : []).filter(okImage).slice(0, MAX_IMAGES), note: str(e.note, MAX_TEXT), limit: str(e.limit, 600),

@@ -46,5 +46,11 @@
   "date": "2026-11-30",
   "modified": false,
   "files": 15
+ },
+ "verify-mcp": {
+  "commit": "dcfdc63",
+  "date": "2026-11-26",
+  "modified": false,
+  "files": 3
  }
 }

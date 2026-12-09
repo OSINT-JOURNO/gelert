@@ -110,7 +110,7 @@ test("search box suggestions", () => {
   assert.equal(top("India").tool, "osint-globe"); assert.equal(top("India").param.iso, "IN"); assert.equal(top("japan").param.iso, "JP"); assert.equal(top("Kenya").param.iso, "KE"); assert.match(top("Kenya").detail, /no list yet/);
   assert.equal(top("da yang").tool, "vessels"); assert.equal(top("大洋号").tool, "vessels");
   assert.equal(top("ship").tool, "ship-spotter"); assert.equal(top("aitrace").tool, "aitrace"); assert.equal(top("deepfake"), null); assert.equal(top("shadow").tool, "photo-time-check");
-  assert.equal(top("ground").tool, "groundline"); assert.deepEqual(G.classify("", ctx), []); assert.deepEqual(G.classify("zzzzqqq", ctx), []);
+  assert.equal(top("ground").tool, "groundline"); assert.equal(top("draft").tool, "groundline"); assert.equal(top("vessel").tool, "vessels"); assert.equal(top("ai traces").tool, "aitrace"); assert.deepEqual(G.classify("", ctx), []); assert.deepEqual(G.classify("zzzzqqq", ctx), []);
   for (const s of ["413212230", "India", "8.8.8.8", "ship"]) for (const x of G.classify(s, ctx)) assert.ok(reg.tools.some((t) => t.id === x.tool));
 });
 test("files", () => {
@@ -123,7 +123,8 @@ test("files", () => {
 test("registry is complete and every tool page exists", () => {
   const groups = new Set(reg.groups.map((g) => g.id)), lock = JSON.parse(fs.readFileSync(path.join(root, "tools.lock.json"), "utf8"));
   for (const t of reg.tools) {
-    for (const k of ["id", "name", "group", "question", "does", "limit", "accepts", "input", "capture", "code"]) assert.ok(t[k], `${t.id}: ${k}`);
+    for (const k of ["id", "name", "title", "icon", "group", "question", "does", "limit", "accepts", "input", "capture", "code"]) assert.ok(t[k], `${t.id}: ${k}`);
+    assert.ok(t.title.length <= 16 && t.title.split(" ").length <= 2, `${t.id}: the title must be short`);
     assert.ok(groups.has(t.group), t.id); assert.ok(t.question.endsWith("?"), t.id); assert.ok(t.capture.text.length && t.capture.started, t.id);
     assert.ok(fs.existsSync(path.join(root, "tools", t.id, "index.html")), `${t.id}: page missing, run sync_tools.py`);
     assert.ok(t.native || lock[t.id], `${t.id}: not in tools.lock.json`);

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Copies each tool's page into tools/<id>/ and rebuilds the small data files the dashboard searches.
+"""Copies each tool's page into tools/<id>/, rebuilds the small data files the dashboard searches, and gives the
+agent pack (agent/) its own copies of the logic and data.
 
 Gelert does not fork the tools: every one keeps its own repository, tests and licence. This script takes the files a
 tool's page needs to run (listed under "source" in tools.json) from a checkout next to this folder, and writes
@@ -15,6 +16,12 @@ GLOBE = os.path.join(HERE, "..", "osint-globe", "data")
 VESSEL_FIELDS = ["id", "name_en", "name_zh", "former_names", "category", "hull_number", "imo", "mmsi", "call_sign", "flag", "operator", "home_port",
                  "type_or_class", "built_year", "notable_activity", "label_source", "label_tier", "confidence", "confidence_reason", "registry_check",
                  "sources", "identifier_sources", "last_checked"]
+
+
+AGENT_FILES = [("core.js", "agent/mcp/lib/core.cjs"), ("../id-decoder/decoder.js", "agent/mcp/lib/decoder.mjs"), ("../id-decoder/data/*.json", "agent/mcp/lib/data/"),
+               ("data/vessels.json", "agent/mcp/lib/data/"), ("data/countries.json", "agent/mcp/lib/data/"), ("tools.json", "agent/mcp/lib/data/"),
+               ("tools.lock.json", "agent/mcp/lib/data/"), ("../verify-mcp/verify_mcp/*.py", "agent/vendor/verify_mcp/"), ("../verify-mcp/LICENSE", "agent/vendor/verify_mcp/LICENSE"),
+               ("../id-decoder/LICENSE", "agent/mcp/lib/LICENSE-id-decoder")]
 
 
 def git(path, *args):
@@ -80,8 +87,11 @@ def main():
     # country names for the search box: every country on the globe, and which of them have a list
     lists = {x["iso"]: x for x in json.load(open(os.path.join(GLOBE, "lists.json"), encoding="utf-8"))["lists"]}
     world = json.load(open(os.path.join(GLOBE, "world.json"), encoding="utf-8"))
-    countries = sorted(({"iso": g["id"], "name": g["properties"]["name"], **({"sources": lists[g["id"]]["sources"]} if g["id"] in lists else {})}
+    listed = lambda iso: {k: lists[iso][k] for k in ("sources", "checked", "repo", "topics")} if iso in lists else {}
+    countries = sorted(({"iso": g["id"], "name": g["properties"]["name"], **listed(g["id"])}
                         for g in world["objects"]["world"]["geometries"] if g.get("id") and g["properties"].get("kind") != "none"), key=lambda c: c["name"])
+    verify = os.path.normpath(os.path.join(HERE, "..", "verify-mcp"))
+    lock["verify-mcp"] = {**version_of(verify, tool_files(verify, ["verify_mcp/*.py"])), "files": len(tool_files(verify, ["verify_mcp/*.py"]))}
     outputs = {"data/vessels.json": vessels, "data/countries.json": {"countries": countries}, "tools.lock.json": lock}
     for path, obj in outputs.items():
         text = json.dumps(obj, ensure_ascii=False, indent=1) + "\n"
@@ -91,6 +101,15 @@ def main():
             if not check:
                 os.makedirs(os.path.dirname(full), exist_ok=True)
                 open(full, "w", encoding="utf-8").write(text)
+    # the agent pack is installed on its own, so it carries its own copies of the logic and the data it needs
+    for pattern, dest in AGENT_FILES:
+        for src in sorted(glob.glob(os.path.join(HERE, pattern))):
+            dst = os.path.join(HERE, dest, os.path.basename(src)) if dest.endswith("/") else os.path.join(HERE, dest)
+            if not same(src, dst):
+                stale.append(os.path.relpath(dst, HERE))
+                if not check:
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    shutil.copyfile(src, dst)
     for tid, v in lock.items():
         print(f"  {tid:<20} {v['commit']}{' (uncommitted changes)' if v['modified'] else ''}  {v['files']} files")
     print(f"  vessels: {len(rows)}   countries: {len(countries)} ({len(lists)} with a list)")

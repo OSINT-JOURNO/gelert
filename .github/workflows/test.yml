@@ -13,4 +13,5 @@ jobs:
         with:
           node-version: 22
       - run: node tests/core.test.js
+      - run: node tests/mcp.test.js
       - run: python3 gelert.py list > /dev/null

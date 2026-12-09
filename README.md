@@ -33,6 +33,17 @@ The home page also links to the tools that run on your own machine (chat2net and
 
 Every tool states its limit in the bar above it, and that limit is saved with each result. None of them identifies a ship, an aircraft, a person or a fake. They narrow down what to check.
 
+## For AI agents
+
+The `agent/` folder is an agent pack: Gelert's checks as tools an agent can call (decode an identifier, read an indicator, search the vessel list, find a country's sources, page history, sun position), the method to follow, a verifier agent, and a case log the dashboard can import. In Claude Code:
+
+```
+/plugin marketplace add OSINT-JOURNO/gelert
+/plugin install gelert@osint-journo
+```
+
+For other agents, and for what it will and won't do, see [agent/README.md](agent/README.md).
+
 ## What leaves your computer
 
 - **The dashboard sends nothing.** It loads its own files and makes no other network request. A Content Security Policy on the page enforces this.
@@ -65,12 +76,13 @@ The dashboard shows each tool's page in a frame served from the same place. That
 - `core.js`: reading what was typed, indicator formats, the report writer (no page needed; tested with Node)
 - `store.js`: the case file in IndexedDB
 - `tools/pivot`, `tools/vessels`: the two tools that live in this repository
+- `agent/`: the agent pack (its `mcp/lib` and `vendor` folders are copies made by `sync_tools.py`)
 - `gelert.py`: the local server
 
 ### Adding a tool
 
 1. Make the tool a static page that runs in the browser, in its own repository.
-2. Add an entry to `tools.json`. `input` says how to hand it something (`file`: the selector of its file input, `query`: the name of a URL parameter, `ready`: how to tell it has finished loading). `capture` says where its result is (`text` and `images`: selectors, `started`: a selector that only matches once there is a result).
+2. Add an entry to `tools.json`: a short `title`, an `icon`, the `question` it answers and its `limit`. `input` says how to hand it something (`file`: the selector of its file input, `query`: the name of a URL parameter, `ready`: how to tell it has finished loading). `capture` says where its result is (`text` and `images`: selectors, `started`: a selector that only matches once there is a result).
 3. Run `python3 sync_tools.py`, then the tests.
 
 A tool in the registry runs with the same origin as the dashboard, so it can reach the case file. Review a new tool's code as you would the dashboard's own, and make sure it escapes anything it reads from a file before showing it.
@@ -82,6 +94,12 @@ node tests/core.test.js
 ```
 
 checks the logic: indicator formats, reserved address ranges, coordinates, search suggestions, the registry, and that an imported case file can't inject anything.
+
+```
+node tests/mcp.test.js
+```
+
+starts the agent pack's two servers and calls every tool.
 
 ```
 python3 gelert.py --no-open &

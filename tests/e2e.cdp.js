@@ -52,19 +52,23 @@ async function run() {
   check(await ev(`document.querySelectorAll("#groups a.card").length`) === 10, "home lists the ten tools");
   check(await ev(`document.querySelectorAll("#nav a").length`) === 11, "side list has every tool and a home link");
   check(await ev(`document.querySelectorAll("#elsewhere a.card").length`) >= 8, "tools that run elsewhere are listed");
+  await ev(`document.querySelector('#filters [data-group="code"]').click()`);
+  check(await ev(`[...document.querySelectorAll("#groups a.card")].filter((c) => !c.hidden).map((c) => c.querySelector(".c-title").textContent).join(",")`) === "ID decoder,Vessel list,Pivot", "a filter button leaves only that kind of tool");
+  await ev(`document.querySelector('#filters [data-group=""]').click()`);
+  check(await ev(`[...document.querySelectorAll("#groups a.card")].every((c) => !c.hidden) && [...document.querySelectorAll("#groups .c-title")].every((n) => n.textContent.length <= 16)`), "All shows every tool again, and every title is short");
   check(await ev(`T.count()`) === 0, "a new browser starts with an empty case");
   await shot("01-home");
 
   // ---- search box: a number that is both a known ship and a decodable identifier
   await ev(`T.type("413212230")`);
   const s1 = await ev(`T.sugg()`);
-  check(/^vessel-list \| On the vessel list: Da Yang Hao/.test(s1[0]) && s1.some((x) => x.startsWith("id-decoder")), "413212230 offers the vessel list first, then id-decoder", s1);
+  check(/^Vessel list \| On the vessel list: Da Yang Hao/.test(s1[0]) && s1.some((x) => x.startsWith("ID decoder")), "413212230 offers the vessel list first, then the ID decoder", s1);
   await shot("02-search");
   await ev(`T.key("Enter")`);
   await waitFor(`T.q("vessels", "#results .card")`);
   check(/Da Yang Hao/.test(await ev(`T.q("vessels", "#results .card .v-title").textContent`)), "Enter opens the vessel list with the ship found");
   check(await ev(`location.hash`) === "#/t/vessels?q=413212230", "the address names the tool and the value");
-  check(await ev(`document.getElementById("tQuestion").textContent`) === "Is this a known Chinese state-linked vessel?", "the toolbar shows the tool's question");
+  check(await ev(`document.getElementById("tTitle").textContent + "|" + document.getElementById("tName").textContent`) === "Vessel list|vessel-list" && (await ev(`document.querySelectorAll("#tIcon svg path").length`)) === 1, "the toolbar shows the tool's short title, name and icon");
   check(await ev(`T.q("vessels", ".eyebrow") && getComputedStyle(T.q("vessels", ".eyebrow")).display`) === "none", "the tool's own eyebrow line is hidden inside the frame");
   check(await ev(`T.save()`) === 1, "Save result to case adds an entry");
   let en = await ev(`T.entries()`);
@@ -117,7 +121,7 @@ async function run() {
   // ---- photo-time-check: coordinates from the search box, its own example, and charts saved as images
   await ev(`T.type("-1.2864, 36.8172")`);
   const s2 = await ev(`T.sugg()`);
-  check(s2.length === 2 && s2[0].startsWith("pivot | Coordinates") && s2[1].startsWith("photo-time-check"), "coordinates offer pivot and photo-time-check", s2);
+  check(s2.length === 2 && s2[0].startsWith("Pivot | Coordinates") && s2[1].startsWith("Photo time"), "coordinates offer pivot and photo-time-check", s2);
   await ev(`T.key("ArrowDown"); T.key("Enter")`);
   await waitFor(`T.q("photo-time-check", "#lat").value === "-1.2864" && T.q("photo-time-check", "#lon").value === "36.8172"`);
   check(true, "the coordinates were filled into photo-time-check");
@@ -129,7 +133,7 @@ async function run() {
 
   // ---- the globe
   await ev(`T.type("India")`); const s3 = await ev(`T.sugg()`);
-  check(/^OSINT Globe \| India/.test(s3[0]), "a country name offers its list", s3);
+  check(/^Country sources \| India/.test(s3[0]), "a country name offers its list", s3);
   await ev(`T.key("Enter")`);
   await waitFor(`/India/.test((T.q("osint-globe", "#card") || {}).innerText || "")`, 20000);
   check(await ev(`T.save()`) === 1, "globe card saved");
