@@ -6,7 +6,8 @@
     {"id": "satellite", "title": "Satellite"},
     {"id": "code", "title": "Codes"},
     {"id": "text", "title": "Text"},
-    {"id": "country", "title": "Country"}
+    {"id": "country", "title": "Country"},
+    {"id": "case", "title": "Case"}
   ],
   "tools": [
     {
@@ -196,7 +197,24 @@
       "capture": {"text": ["#card"], "started": "#card > :not(.card-idle)"},
       "code": "https://github.com/Ghongha007/osint-globe",
       "source": {"dir": "../osint-globe", "include": ["index.html", "globe.js", "style.css", "data/*", "fonts/*", "vendor/*", "LICENSE"]}
+    },
+    {
+      "id": "network",
+      "name": "network",
+      "title": "Network",
+      "icon": "graph",
+      "group": "case",
+      "question": "Who and what is linked, and who says so?",
+      "does": "Maps the people, organisations, vessels, places, domains, addresses and files in a case, and the links between them, each with its source and how sure it is. Can start from what your case file records.",
+      "limit": "It draws only the links you add or accept and never infers one. A shared name is not a shared identity, and a line between two entities is not proof of anything.",
+      "accepts": [],
+      "input": {},
+      "capture": {"text": ["#summary", "#problems", "#linkTable"], "images": ["#graph canvas"], "started": "#linkTable tbody tr"},
+      "prepare": true,
+      "code": "https://github.com/OSINT-JOURNO/gelert",
+      "native": true
     }
+
   ],
   "elsewhere": [
     { "title": "On your own machine", "items": [

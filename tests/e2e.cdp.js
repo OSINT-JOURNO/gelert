@@ -49,8 +49,8 @@ async function run() {
 
   // ---- home
   await open();
-  check(await ev(`document.querySelectorAll("#groups a.card").length`) === 12, "home lists the twelve tools");
-  check(await ev(`document.querySelectorAll("#nav a").length`) === 13, "side list has every tool and a home link");
+  check(await ev(`document.querySelectorAll("#groups a.card").length`) === 13, "home lists the thirteen tools");
+  check(await ev(`document.querySelectorAll("#nav a").length`) === 14, "side list has every tool and a home link");
   check(await ev(`document.querySelectorAll("#elsewhere a.card").length`) >= 8, "tools that run elsewhere are listed");
   await ev(`document.querySelector('#filters [data-group="code"]').click()`);
   check(await ev(`[...document.querySelectorAll("#groups a.card")].filter((c) => !c.hidden).map((c) => c.querySelector(".c-title").textContent).join(",")`) === "ID decoder,Vessel list,Pivot,Extract", "a filter button leaves only that kind of tool");
@@ -214,6 +214,26 @@ async function run() {
   await ev(`document.getElementById("caseBtn").click()`);
   check(await ev(`!document.getElementById("drawer").hidden && document.getElementById("guide").hidden`), "opening the case file closes the guide");
 
+  // ---- the network map: built from the case, edited, saved
+  await goto("#/t/network"); await waitFor(`T.doc("network") && T.q("network", "#graph canvas")`);
+  await ev(`T.doc("network").defaultView.confirm = () => true`);
+  await ev(`T.q("network", "#fromCase").click()`);
+  await waitFor(`/Added \\d+ entit/.test(T.q("network", "#status").textContent)`, 15000);
+  const nt = await ev(`T.q("network", "#linkTable").innerText`), ns = await ev(`T.q("network", "#summary").textContent`);
+  check(/Ministry of Natural Resources\s+operates or manages\s+Da Yang Hao/.test(nt) && /sample_with_ai_settings\.png|exif\.jpg/.test(await ev(`[...T.q("network", "#eFrom").options].map((o) => o.text).join("|")`)), "Add from this case builds the vessel, its operator and the case's files", { ns, nt: nt.slice(0, 200) });
+  const before = await ev(`T.q("network", "#linkTable tbody").children.length`);
+  await ev(`(() => { const d = T.doc("network"), set = (id, v) => { d.getElementById(id).value = v; }; set("nType", "organisation"); d.getElementById("nType").dispatchEvent(new Event("change")); set("nLabel", "Test Holding Co"); d.getElementById("nodeForm").dispatchEvent(new Event("submit", { cancelable: true })); })()`);
+  await ev(`(() => { const d = T.doc("network"), from = [...d.getElementById("eFrom").options].find((o) => /Test Holding Co/.test(o.text)).value, to = [...d.getElementById("eTo").options].find((o) => /Da Yang Hao/.test(o.text)).value;
+    d.getElementById("eFrom").value = from; d.getElementById("eTo").value = to; d.getElementById("eRel").value = "owns"; d.getElementById("eConf").value = "reported"; d.getElementById("eSrc").value = ""; d.getElementById("edgeForm").dispatchEvent(new Event("submit", { cancelable: true })); })()`);
+  check(/needs a source/.test(await ev(`T.q("network", "#status").textContent`)), "a link without a source is refused unless marked unverified");
+  await ev(`(() => { const d = T.doc("network"); d.getElementById("eSrc").value = "Invented register"; d.getElementById("eHref").value = "javascript:alert(1)"; d.getElementById("edgeForm").dispatchEvent(new Event("submit", { cancelable: true })); })()`);
+  await waitFor(`T.q("network", "#linkTable tbody").children.length === ${before} + 1`);
+  check((await ev(`[...T.q("network", "#linkTable").querySelectorAll("a")].every((a) => a.href.startsWith("https://"))`)) && /Test Holding Co\s+owns\s+Da Yang Hao/.test(await ev(`T.q("network", "#linkTable").innerText`)), "the link is added, and a script address is dropped from its source");
+  check(await ev(`T.save()`) === 1, "network map saved to the case");
+  en = await ev(`T.entries()`); const nw = en[en.length - 1];
+  check(nw.imgs === 1 && /entities and \d+ links/.test(nw.text) && /Test Holding Co/.test(nw.text), "its entry has the summary, the links and a picture of the map", { imgs: nw.imgs, text: nw.text.slice(0, 160) });
+  await shot("07c-network");
+
   // ---- going back to an earlier tool keeps its result
   await goto("#/t/id-decoder"); await sleep(400);
   check(/413: China/.test(await ev(`T.q("id-decoder", "#results").innerText`)), "returning to a tool finds its earlier result still there");
@@ -224,18 +244,20 @@ async function run() {
   await ev(`document.activeElement.value = "Checked against the port authority notice. <b>bold</b>"; document.activeElement.dispatchEvent(new Event("input", { bubbles: true }))`);
   await sleep(700);
   const total = await ev(`T.count()`);
-  check(total === 11, "eleven entries in the case", total);
+  check(total === 12, "twelve entries in the case", total);
   await ev(`T.hook(); document.getElementById("expHtml").click(); document.getElementById("expMd").click(); document.getElementById("expJson").click()`);
   const [html, md, json] = await ev(`Promise.all(T.blobs.map((b) => b.text()))`);
-  check(html.includes("Test &lt;case&gt;") && !html.includes("<b>bold</b>") && html.includes(sha) && (html.match(/<section class="entry">/g) || []).length === 11 && (html.match(/<img /g) || []).length >= 4, "the HTML report has every entry, the hash and the images, with text escaped");
+  check(html.includes("Test &lt;case&gt;") && !html.includes("<b>bold</b>") && html.includes(sha) && (html.match(/<section class="entry">/g) || []).length === 12 && (html.match(/<img /g) || []).length >= 4, "the HTML report has every entry, the hash and the images, with text escaped");
   check(md.startsWith("# Test <case>") && md.includes("`" + sha + "`") && md.includes("Method note"), "the Markdown report has the hash and the method note");
   fs.writeFileSync(path.join(OUT, "report.html"), html); fs.writeFileSync(path.join(OUT, "report.md"), md);
   await shot("07-case-file");
   await open(); await ev(`document.getElementById("caseBtn").click()`);
-  check(await ev(`T.count()`) === 11 && (await ev(`document.getElementById("caseTitle").value`)) === "Test <case>", "after a reload the case, its title and its entries are still there");
+  check(await ev(`T.count()`) === 12 && (await ev(`document.getElementById("caseTitle").value`)) === "Test <case>", "after a reload the case, its title and its entries are still there");
   check((await ev(`[...document.querySelectorAll("#entries textarea")].pop().value`)).startsWith("Checked against"), "the note was kept");
+  await goto("#/t/network"); await waitFor(`T.doc("network") && T.q("network", "#linkTable tbody").children.length > 0`);
+  check(/Test Holding Co/.test(await ev(`T.q("network", "#linkTable").innerText`)), "the network map is still there after a reload");
   await ev(`(() => { const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(json)}], "case.json", { type: "application/json" })); const i = document.getElementById("impJson"); i.files = dt.files; i.dispatchEvent(new Event("change", { bubbles: true })); })()`);
-  await waitFor(`document.getElementById("caseSel").options.length === 2 && T.count() === 11`);
+  await waitFor(`document.getElementById("caseSel").options.length === 2 && T.count() === 12`);
   check(true, "an exported case file imports as a second case with the same entries");
   await ev(`(() => { const dt = new DataTransfer(); dt.items.add(new File(["{not json"], "x.json")); const i = document.getElementById("impJson"); i.files = dt.files; i.dispatchEvent(new Event("change", { bubbles: true })); })()`);
   await waitFor(`/isn't a Gelert case/.test(T.toast())`); check(true, "a file that isn't a case is refused");

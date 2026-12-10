@@ -4,7 +4,7 @@
 :root {
   --bg: #f5faf6; --panel: #ffffff; --ink: #12241a; --muted: #52665a; --line: #d6e4da; --accent: #0c7a4d; --on-accent: #ffffff;
   --red: #b4232c; --amber: #a35f00; --green: #1f7a4d; --soft: #e9f3ec; --top: 60px; --side: 228px; --drawer: 410px;
-  --c-photo: #0c7a4d; --c-video: #6d3fd1; --c-satellite: #1668b0; --c-code: #9a6200; --c-text: #4d7c0f; --c-country: #b8306f;
+  --c-photo: #0c7a4d; --c-video: #6d3fd1; --c-satellite: #1668b0; --c-code: #9a6200; --c-text: #4d7c0f; --c-country: #b8306f; --c-case: #8a6a12;
   --blood: #d43a40; --gold: #8a6a12; --night: #07130e; --shadow: 0 10px 30px rgba(15, 40, 28, .12);
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; --display: "DM Serif Display", Georgia, "Times New Roman", serif;
   --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -12,11 +12,11 @@
 @media (prefers-color-scheme: dark) {
   :root { --bg: #07130e; --panel: #0c1c15; --ink: #f4f8f5; --muted: #9db3a6; --line: #1e3a2c; --accent: #57e39f; --on-accent: #052012;
     --red: #f87171; --amber: #fbbf24; --green: #4ade80; --soft: #122a20;
-    --c-photo: #57e39f; --c-video: #b9a2ff; --c-satellite: #7ccbf2; --c-code: #e9bd62; --c-text: #c5e86c; --c-country: #f7a1c4;
+    --c-photo: #57e39f; --c-video: #b9a2ff; --c-satellite: #7ccbf2; --c-code: #e9bd62; --c-text: #c5e86c; --c-country: #f7a1c4; --c-case: #e0b85c;
     --blood: #f0525a; --gold: #e0b85c; --shadow: 0 14px 40px rgba(0, 0, 0, .5); }
 }
 .g-photo { --g: var(--c-photo); } .g-video { --g: var(--c-video); } .g-satellite { --g: var(--c-satellite); }
-.g-code { --g: var(--c-code); } .g-text { --g: var(--c-text); } .g-country { --g: var(--c-country); }
+.g-code { --g: var(--c-code); } .g-text { --g: var(--c-text); } .g-country { --g: var(--c-country); } .g-case { --g: var(--c-case); }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--font); overflow: hidden; -webkit-font-smoothing: antialiased; }

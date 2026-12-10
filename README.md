@@ -13,6 +13,7 @@
 - **Drop a file once, ask several questions.** Drop a photo and Gelert offers the tools that read photos. Open one, and the file is passed to it. Open the next, and one button passes the same file again.
 - **Paste anything into the search box.** A ship's MMSI, an aircraft's hex code, an IP address, a defanged link, a file hash, a CVE, an ATT&CK ID, a pair of coordinates, a country's name, or a whole paragraph from a report. Gelert works out what it is and offers the right tool. Press `Ctrl K` (or `/`) from anywhere.
 - **Ask the guide.** Press *Ask* and say what you have and what you want to know. It answers from a fixed set of answers about these tools, picks out any code or address in your question, and offers the tool that fits. It is not an AI, so it can't make anything up, and nothing you type leaves the page.
+- **Map the case.** The network tool draws the people, organisations, vessels, places, domains, addresses and files in a case and the links between them, from a fixed set of kinds and relations. Every link carries its source and how sure it is, and nothing is inferred. It can start from what your case file records, and it exports to Gephi and to the osint-visuals network-graph skill.
 - **Keep a case file.** Press *Save result to case* and the tool's result is logged with the time, the tool's version, the file's name and its SHA-256, and a note field for what you made of it. Export the case as a report (HTML, Markdown) or as a file a colleague can import.
 
 ![A tool open in the dashboard with the case file beside it](docs/case.png)
@@ -33,6 +34,7 @@
 | A report or a log | Which indicators are in this text? | extract |
 | A draft or an AI summary | Does this draft say what its sources say? | [Groundline](https://github.com/Ghongha007/groundline) |
 | A country | Where are the public records for this country? | [OSINT Globe](https://github.com/Ghongha007/osint-globe) |
+| A case | Who and what is linked, and who says so? | network |
 
 The home page also links to the tools that run on your own machine (chat2net and the command-line versions of aitrace and Groundline) and to the ones built for AI agents (verify-mcp, osint-skills, osint-visuals).
 
@@ -80,7 +82,7 @@ The dashboard shows each tool's page in a frame served from the same place. That
 - `index.html`, `style.css`, `app.js`: the dashboard
 - `core.js`: reading what was typed, indicator formats, the guide's answers, the report writer (no page needed; tested with Node)
 - `store.js`: the case file in IndexedDB
-- `tools/pivot`, `tools/extract`, `tools/vessels`, `tools/photo-details`: the four tools that live in this repository
+- `tools/pivot`, `tools/extract`, `tools/vessels`, `tools/photo-details`, `tools/network`: the five tools that live in this repository (`tools/network/model.js` holds the network's ontology: its kinds of entity, its relations and its confidence levels)
 - `assets/make_marks.py`: draws the logo and the knotwork from geometry
 - `agent/`: the agent pack (its `mcp/lib` and `vendor` folders are copies made by `sync_tools.py`)
 - `gelert.py`: the local server
@@ -116,7 +118,7 @@ drives the real dashboard in Chrome: search, passing a file to tools, saving res
 
 ## Licences
 
-Gelert's own code (the dashboard, pivot, extract, vessel-list, photo-details) is MIT. The typefaces in `assets/fonts` (Inter, DM Serif Display) are under the SIL Open Font License, and `data/tlds.json` is IANA's public list of top-level domains. The copies in `tools/` belong to their tools and keep their licences:
+Gelert's own code (the dashboard, pivot, extract, vessel-list, photo-details, network) is MIT. The network map is drawn with vis-network 9.1.6 (MIT or Apache-2.0), in `tools/network/vendor` with its licences. The typefaces in `assets/fonts` (Inter, DM Serif Display) are under the SIL Open Font License, and `data/tlds.json` is IANA's public list of top-level domains. The copies in `tools/` belong to their tools and keep their licences:
 
 - **aitrace, Groundline, photo-time-check, video-keyframes, id-decoder, aircraft-shortlist, ship-spotter, OSINT Globe:** MIT (code).
 - **ship-spotter's model** is downloaded from Hugging Face when you load it, and is **CC BY-NC-SA 4.0: non-commercial use only.** It was trained on ShipRSImageNet, which is for academic, non-commercial use (Zhang et al., 2021, [doi:10.1109/JSTARS.2021.3104230](https://doi.org/10.1109/JSTARS.2021.3104230)).

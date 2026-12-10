@@ -34,6 +34,7 @@
     grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
     image: "M5 4h14a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 5 4zM3.8 16.2l4.4-4.6 3.9 4 3-3.1 5.2 5.3M15.6 9.3a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6z",
     list: "M9 6.5h11M9 12h11M9 17.5h11M4.6 6.5h.01M4.6 12h.01M4.6 17.5h.01",
+    graph: "M6 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 10.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8 21.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8.3 5.9l7.4 1.9M16.6 10l-6.9 7.5M6.4 7.5l1.2 9",
   };
   function icon(name) {
     const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
@@ -283,7 +284,8 @@
     for (const [maxW, q] of [[1100, 0.85], [900, 0.75], [700, 0.65]]) {
       const cw = Math.round(Math.min(maxW, tag === "svg" ? w * 2 : w)), ch = Math.round(h * (cw / w));
       const c = document.createElement("canvas"); c.width = cw; c.height = ch;
-      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cw, ch); g.drawImage(src, 0, 0, cw, ch);
+      // a chart drawn as SVG brings its own white; a canvas can be see-through, so it gets the page's own background
+      const g = c.getContext("2d"); g.fillStyle = tag === "canvas" ? n.ownerDocument.defaultView.getComputedStyle(n.ownerDocument.body).backgroundColor || "#fff" : "#fff"; g.fillRect(0, 0, cw, ch); g.drawImage(src, 0, 0, cw, ch);
       const data = c.toDataURL("image/jpeg", q); if (data.length <= 1400000) return data;
     }
     return null;
@@ -333,6 +335,8 @@
     if (cap.started && !doc.querySelector(cap.started)) { toast("Nothing to save yet. Run the tool first, then save its result."); return; }
     $("save").disabled = true;
     try {
+      // a tool can tidy its own view first (the network map fits itself to the frame), then the picture is taken
+      if (tool.prepare) { fr.contentWindow.dispatchEvent(new fr.contentWindow.CustomEvent("gelert:capture")); await new Promise((r) => setTimeout(r, 450)); }
       const text = cap.text.map((sel) => [...doc.querySelectorAll(sel)].map(readText).filter(Boolean).join("\n")).filter(Boolean).join("\n\n");
       const images = [];
       for (const sel of cap.images || []) for (const n of doc.querySelectorAll(sel)) { if (images.length >= 4) break; const d = await snapshot(n).catch(() => null); if (d) images.push(d); }

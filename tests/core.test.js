@@ -184,6 +184,51 @@ test("the guide's answers", () => {
   // every answer is plain text and every tool it names exists
   for (const q of ["ai", "when", "where", "ship", "plane", "ip", "draft", "country", "privacy", "case", "agent", "free", "gelert", "x"]) { const a = g(q); assert.ok(a.say.length && a.say.every((p) => typeof p === "string" && !/[<>]/.test(p)), q); for (const x of a.actions) assert.ok(x.url ? /^https:\/\//.test(x.url) : x.openCase || reg.tools.some((t) => t.id === x.tool), q); }
 });
+test("network map", () => {
+  const N = require("../tools/network/model.js");
+  const entries = [{ tool: { id: "vessels", name: "vessel-list" }, at: "2026-12-10T10:00:00.000Z", input: { kind: "text", text: "413212230" }, text: "" },
+    { tool: { id: "photo-details", name: "photo-details" }, at: "2026-12-10T10:01:00.000Z", input: { kind: "file", name: "exif.jpg", size: 1084, sha256: "a".repeat(64) }, text: "Position: -1.286400, 36.817200" },
+    { tool: { id: "extract", name: "extract" }, at: "2026-12-10T10:02:00.000Z", input: { kind: "none" }, text: "https://login.example.com/a 203.0.113.7 CVE-2021-44228 someone@example.org see report.pdf" }];
+  const g = { nodes: [], edges: [] }, r = N.absorb(g, N.fromCase(entries, { vessels, tlds }));
+  const has = (type, label) => g.nodes.find((n) => n.type === type && n.label === label);
+  assert.ok(has("vessel", "Da Yang Hao") && has("organisation", "Ministry of Natural Resources") && has("place", "Zhoushan, Zhejiang") && has("file", "exif.jpg") && has("ip", "203.0.113.7") && has("domain", "login.example.com") && has("indicator", "CVE-2021-44228"));
+  assert.ok(!g.nodes.some((n) => /someone@|report\.pdf/.test(n.label)), "no email addresses, no file names taken for domains");
+  assert.equal(has("vessel", "Da Yang Hao").ids.mmsi, "413212230"); assert.equal(has("file", "exif.jpg").ids.sha256, "a".repeat(64));
+  const lines = N.linkLines(g).join("\n");
+  assert.match(lines, /Ministry of Natural Resources operates or manages Da Yang Hao · reported · china-state-vessels, row CNV-R001/); assert.match(lines, /exif\.jpg was at -1\.28640, 36\.81720 · unverified · The file's own metadata/);
+  assert.match(lines, /https:\/\/login\.example\.com\/a is on the domain login\.example\.com · confirmed/);
+  assert.deepEqual(N.absorb(g, N.fromCase(entries, { vessels, tlds })), { nodes: 0, edges: 0 }, "adding the same case again adds nothing");
+  assert.equal(r.nodes, g.nodes.length);
+  // identifiers merge, names alone don't
+  assert.equal(N.addNode(g, { type: "vessel", label: "DA YANG HAO (other spelling)", ids: { imo: "9861342" } }).added, false, "the same IMO number is the same vessel");
+  assert.equal(N.addNode(g, { type: "person", label: "J. Smith" }).added, true); assert.equal(N.addNode(g, { type: "organisation", label: "J. Smith" }).added, true);
+  // links: sources, confidence, problems
+  const a = N.addNode(g, { type: "person", label: "A" }).node, b = N.addNode(g, { type: "organisation", label: "B" }).node;
+  const e1 = N.addEdge(g, { from: a.id, to: b.id, relation: "member_of", confidence: "reported" }).edge;
+  assert.ok(N.problems(g).some((p) => p.edge === e1.id && /no source/.test(p.text) && !p.soft));
+  assert.equal(N.addEdge(g, { from: a.id, to: b.id, relation: "member_of", confidence: "confirmed", sources: [{ label: "Register" }] }).added, false);
+  assert.equal(e1.confidence, "confirmed"); assert.equal(e1.sources.length, 1); assert.ok(!N.problems(g).some((p) => p.edge === e1.id && !p.soft));
+  const odd = N.addEdge(g, { from: b.id, to: a.id, relation: "resolves_to", sources: [{ label: "x" }], confidence: "reported" }).edge;
+  assert.ok(N.problems(g).some((p) => p.edge === odd.id && p.soft && /doesn't usually/.test(p.text)));
+  assert.throws(() => N.addEdge(g, { from: a.id, to: "missing", relation: "linked" }));
+  assert.equal(N.addEdge(g, { from: b.id, to: a.id, relation: "in_contact", sources: [{ label: "x" }] }).added, true); assert.equal(N.addEdge(g, { from: a.id, to: b.id, relation: "in_contact", sources: [{ label: "y" }] }).added, false, "an undirected link is the same both ways");
+  // merge and remove
+  const c = N.addNode(g, { type: "person", label: "A (alias)", sources: [{ label: "Post" }] }).node; N.addEdge(g, { from: c.id, to: b.id, relation: "owns", sources: [{ label: "z" }], confidence: "reported" });
+  N.merge(g, a.id, c.id); assert.ok(!g.nodes.some((n) => n.id === c.id) && g.edges.some((e) => e.from === a.id && e.relation === "owns") && a.sources.some((s) => s.label === "Post"));
+  const before = g.edges.length; N.removeNode(g, b.id); assert.ok(g.edges.length < before && !g.edges.some((e) => e.from === b.id || e.to === b.id));
+  // hostile import is cleaned
+  const bad = N.cleanGraph({ nodes: [{ id: "x", type: "wizard", label: "<img src=x onerror=1>", sources: [{ label: "s", href: "javascript:alert(1)" }, { href: "https://user:pw@evil.example/" }] }, { id: "x", label: "dup" }, { id: "y", type: "person", label: "Y" }],
+    edges: [{ from: "x", to: "y", relation: "nope", confidence: "certain", date: "yesterday" }, { from: "x", to: "ghost" }] });
+  assert.equal(bad.nodes.length, 2); assert.equal(bad.nodes[0].type, "indicator"); assert.equal(bad.nodes[0].sources.length, 1); assert.equal(bad.nodes[0].sources[0].href, "");
+  assert.equal(bad.edges.length, 1); assert.deepEqual([bad.edges[0].relation, bad.edges[0].confidence, bad.edges[0].date], ["linked", "unverified", ""]);
+  // exports
+  const v = N.toVisualsJSON(g); assert.equal(v.schema_version, 1); assert.ok(v.edges.every((e) => e.records.length === 1 && v.records[e.records[0]]) && v.nodes.every((n) => v.types[n.kind]));
+  assert.ok(v.edges.every((e) => v.relations[e.relation]) && Object.values(v.records).every((r) => r.sources.length));
+  const gml = N.toGraphML({ nodes: [{ id: "a", type: "person", label: 'A <&> "B"', ids: {}, note: "", sources: [] }, { id: "b", type: "place", label: "P", ids: {}, note: "", sources: [] }], edges: [{ id: "e", from: "a", to: "b", relation: "was_at", confidence: "reported", date: "2026", note: "", sources: [{ label: "S", href: "https://s.example/" }] }] });
+  assert.ok(gml.includes("A &lt;&amp;&gt; &quot;B&quot;") && gml.includes('source="a" target="b"'));
+  assert.ok(N.toEdgesCSV(g).startsWith("Source,Target,Type,Label") && N.toNodesCSV({ nodes: [{ id: "1", type: "person", label: "=cmd()", ids: {}, note: "", sources: [] }] }).includes("'=cmd()"));
+  assert.match(N.summary({ nodes: [{ type: "person" }, { type: "person" }, { type: "ip" }], edges: [] }), /^3 entities and 0 links \(2 people, 1 IP address\)\.$/);
+});
 test("files", () => {
   assert.equal(G.fileKind("a.JPG", ""), "image"); assert.equal(G.fileKind("clip.mov", ""), "video"); assert.equal(G.fileKind("x", "video/mp4"), "video"); assert.equal(G.fileKind("r.pdf", "application/pdf"), "doc");
   assert.equal(G.fileKind("a.zip", "application/zip"), "other");
