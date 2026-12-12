@@ -28,6 +28,7 @@
 | A photo | Which military aircraft is in this photo? | [aircraft-shortlist](https://github.com/Ghongha007/aircraft-shortlist) |
 | A video | Has this video appeared before? | [video-keyframes](https://github.com/Ghongha007/video-keyframes) |
 | A satellite image | Which ships are in this satellite image? | [ship-spotter](https://github.com/Ghongha007/ship-spotter) |
+| A satellite image | Which aircraft are on this airfield? | [plane-spotter](https://github.com/Ghongha007/plane-spotter) |
 | A code | What does this ship or aircraft code tell you? | [id-decoder](https://github.com/Ghongha007/id-decoder) |
 | A code | Is this a known Chinese state-linked vessel? | vessel-list, over the [china-state-vessels](https://github.com/OSINT-JOURNO/china-state-vessels) dataset |
 | An indicator or a place | What is this indicator, and where can I look it up? | pivot |
@@ -55,7 +56,7 @@ For other agents, and for what it will and won't do, see [agent/README.md](agent
 
 - **The dashboard sends nothing.** It loads its own files and makes no other network request. A Content Security Policy on the page enforces this.
 - **Your files are not uploaded.** Each tool reads the file inside the browser tab.
-- **Some tools download code or a model the first time:** the Python runtime for aitrace and Groundline (from jsDelivr, with the tools' own code from GitHub, and a PDF reader from PyPI if you give Groundline a PDF), the ONNX runtime (jsDelivr), and a model file for aircraft-shortlist (about 100 MB) and ship-spotter (about 149 MB), both from Hugging Face. Those services can see that the page was opened. They never see your file.
+- **Some tools download code or a model the first time:** the Python runtime for aitrace and Groundline (from jsDelivr, with the tools' own code from GitHub, and a PDF reader from PyPI if you give Groundline a PDF), the ONNX runtime (jsDelivr), and a model file for aircraft-shortlist (about 100 MB), ship-spotter (about 149 MB) and plane-spotter (about 149 MB), all from Hugging Face. Those services can see that the page was opened. They never see your file.
 - **Lookup links are yours to click.** pivot and video-keyframes list outside sites where you can look something up. Nothing is sent until you click one, and then that site sees what you sent it.
 - **The case file stays in this browser** (IndexedDB). Clearing your browsing data deletes it, so export what you need to keep.
 
@@ -120,8 +121,9 @@ drives the real dashboard in Chrome: search, passing a file to tools, saving res
 
 Gelert's own code (the dashboard, pivot, extract, vessel-list, photo-details, network) is MIT. The network map is drawn with vis-network 9.1.6 (MIT or Apache-2.0), in `tools/network/vendor` with its licences. The typefaces in `assets/fonts` (Inter, DM Serif Display) are under the SIL Open Font License, and `data/tlds.json` is IANA's public list of top-level domains. The copies in `tools/` belong to their tools and keep their licences:
 
-- **aitrace, Groundline, photo-time-check, video-keyframes, id-decoder, aircraft-shortlist, ship-spotter, OSINT Globe:** MIT (code).
+- **aitrace, Groundline, photo-time-check, video-keyframes, id-decoder, aircraft-shortlist, ship-spotter, plane-spotter, OSINT Globe:** MIT (code).
 - **ship-spotter's model** is downloaded from Hugging Face when you load it, and is **CC BY-NC-SA 4.0: non-commercial use only.** It was trained on ShipRSImageNet, which is for academic, non-commercial use (Zhang et al., 2021, [doi:10.1109/JSTARS.2021.3104230](https://doi.org/10.1109/JSTARS.2021.3104230)).
+- **plane-spotter's model** is downloaded from Hugging Face when you load it, and is **CC BY-SA 4.0**. It was trained on RarePlanes (CC BY-SA 4.0): J. Shermeyer, T. Hossler, A. Van Etten, D. Hogan, R. Lewis, and D. Kim. In-Q-Tel - CosmiQ Works and AI.Reverie. RarePlanes Dataset, June 2020.
 - **aircraft-shortlist** uses Google's SigLIP (Apache-2.0). Its reference photos come from Wikimedia Commons under their own licences (public domain, CC BY, CC BY-SA); small resized copies are included, and every photo is credited in `tools/aircraft-shortlist/credits.json` and beside the photo.
 - **vessel-list** shows the china-state-vessels dataset, CC BY 4.0, OSINT JOURNO.
 - **OSINT Globe** includes d3-geo, d3-array and topojson-client (ISC), Natural Earth map data (public domain, adapted) and the Inter typeface (OFL).

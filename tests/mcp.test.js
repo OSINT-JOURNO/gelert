@@ -51,7 +51,7 @@ function client(cmd, args, opts) {
   ok(/India: \d+ public-record/.test(r.text) && /github\.com\/Ghongha007\/india-osint/.test(r.text) && /last checked \d{4}-/.test(r.text), "a country with a list");
   ok(/no list yet/.test((await c.call("country_sources", { country: "KE" })).text), "a country without one");
   r = await c.call("list_checks", {});
-  ok((r.text.match(/- Question: /g) || []).length === 13 && /call the read_indicator tool/.test(r.text) && /call the extract_indicators tool/.test(r.text) && /in the dashboard only/.test(r.text) && /python3 -m aitrace/.test(r.text), "every check is listed with how to run it");
+  ok((r.text.match(/- Question: /g) || []).length === 14 && /call the read_indicator tool/.test(r.text) && /call the extract_indicators tool/.test(r.text) && /in the dashboard only/.test(r.text) && /python3 -m aitrace/.test(r.text), "every check is listed with how to run it");
 
   r = await c.call("hash_file", { path: "empty.bin" });
   ok(/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855/.test(r.text), "hash of an empty file");

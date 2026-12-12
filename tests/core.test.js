@@ -232,7 +232,7 @@ test("network map", () => {
 test("files", () => {
   assert.equal(G.fileKind("a.JPG", ""), "image"); assert.equal(G.fileKind("clip.mov", ""), "video"); assert.equal(G.fileKind("x", "video/mp4"), "video"); assert.equal(G.fileKind("r.pdf", "application/pdf"), "doc");
   assert.equal(G.fileKind("a.zip", "application/zip"), "other");
-  assert.deepEqual(G.toolsFor("image", reg.tools).map((t) => t.id), ["photo-details", "aitrace", "photo-time-check", "aircraft-shortlist", "ship-spotter"]);
+  assert.deepEqual(G.toolsFor("image", reg.tools).map((t) => t.id), ["photo-details", "aitrace", "photo-time-check", "aircraft-shortlist", "ship-spotter", "plane-spotter"]);
   assert.deepEqual(G.toolsFor("video", reg.tools).map((t) => t.id), ["video-keyframes", "aitrace"]); assert.deepEqual(G.toolsFor("doc", reg.tools).map((t) => t.id), ["groundline", "extract"]);
   assert.equal(G.fmtBytes(512), "512 bytes"); assert.equal(G.fmtBytes(1536), "1.5 KB"); assert.equal(G.fmtBytes(5 * 1024 * 1024), "5.0 MB");
 });

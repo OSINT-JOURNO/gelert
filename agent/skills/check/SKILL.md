@@ -40,6 +40,7 @@ Call `list_checks` if unsure. It lists every check with its question, its limit 
 | A photo of a military aircraft | Which types does it resemble? | aircraft-shortlist, in the dashboard only |
 | A video | Has it appeared before? | video-keyframes, in the dashboard only: it pulls frames to search with |
 | A satellite image | Which ships are in it? | ship-spotter, in the dashboard only. It gives types, never named ships |
+| A satellite image of an airfield | Which aircraft are on it? | plane-spotter, in the dashboard only. It gives broad roles, never aircraft models |
 | A draft or AI summary, and its sources | Does the draft say what the sources say? | Groundline: `groundline check -s <source> -d <draft>` if it is installed, otherwise the dashboard |
 | A country | Where are its public records? | `country_sources` |
 

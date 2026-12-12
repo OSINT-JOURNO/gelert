@@ -29,6 +29,12 @@
   "modified": false,
   "files": 7
  },
+ "plane-spotter": {
+  "commit": "38e1d88",
+  "date": "2026-12-12",
+  "modified": false,
+  "files": 7
+ },
  "id-decoder": {
   "commit": "389504d",
   "date": "2026-11-26",

@@ -106,6 +106,22 @@
       "load": "149 MB model, once"
     },
     {
+      "id": "plane-spotter",
+      "name": "plane-spotter",
+      "title": "Plane spotter",
+      "icon": "airfield",
+      "group": "satellite",
+      "question": "Which aircraft are on this airfield?",
+      "does": "Boxes the aircraft in a high-resolution satellite image and suggests a role: civil by size, military transport, or combat aircraft.",
+      "limit": "A lead, not an identification. It names broad roles, not aircraft models, misses small aircraft and is least reliable on military combat aircraft.",
+      "accepts": ["image"],
+      "input": {"file": "#file", "ready": {"sel": "#file", "enabled": true}, "needs": "Load the model in the tool first (about 149 MB, once)."},
+      "capture": {"text": ["#summary", "#list"], "images": ["#photo"], "started": "#out:not([hidden])"},
+      "code": "https://github.com/Ghongha007/plane-spotter",
+      "source": {"dir": "../plane-spotter", "include": ["index.html", "app.js", "detect.js", "labels.js", "style.css", "examples/*", "LICENSE"]},
+      "load": "149 MB model, once"
+    },
+    {
       "id": "id-decoder",
       "name": "id-decoder",
       "title": "ID decoder",
